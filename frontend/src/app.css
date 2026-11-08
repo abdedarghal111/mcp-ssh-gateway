@@ -1,0 +1,315 @@
+/*
+ * Estilos globales del panel: el tema «terminal verde», la convivencia de Bootstrap con Tailwind
+ * y las clases `gw-*` que comparten muchas piezas.
+ *
+ * Orden de las capas, de menos a más prioridad: Bootstrap da los componentes (botones, insignias,
+ * formularios), las clases `gw-*` los adaptan al tema y las utilidades de Tailwind (con el prefijo
+ * `tw:`, para no chocar con las de Bootstrap) ganan a todo lo anterior.
+ */
+
+@layer theme, base, bootstrap, components, utilities;
+
+@import "bootstrap/dist/css/bootstrap.min.css" layer(bootstrap);
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+
+/* Colores y fuente del tema como utilidades de Tailwind (p. ej. `tw:text-gw-accent`). */
+@theme inline {
+    --color-gw-bg: var(--gw-bg);
+    --color-gw-surface: var(--gw-surface);
+    --color-gw-surface-2: var(--gw-surface-2);
+    --color-gw-border: var(--gw-border);
+    --color-gw-text: var(--gw-text);
+    --color-gw-text-bright: var(--gw-text-bright);
+    --color-gw-text-dim: var(--gw-text-dim);
+    --color-gw-accent: var(--gw-accent);
+    --color-gw-warn: var(--gw-warn);
+    --color-gw-danger: var(--gw-danger);
+    --font-mono: var(--gw-mono);
+}
+
+/* Tema: siempre oscuro, sin seguir la preferencia del sistema. Bootstrap lo hereda por sus variables. */
+:root,
+[data-bs-theme='dark'] {
+    --gw-bg: #060a06;
+    --gw-surface: #0a120a;
+    --gw-surface-2: #0e1a0e;
+    --gw-border: #1f3d1f;
+    --gw-text: #b8ffb8;
+    --gw-text-bright: #ccffcc;
+    --gw-text-dim: #5f8f5f;
+    --gw-accent: #39ff6a;
+    --gw-accent-contrast: #04140a;
+    --gw-warn: #ffb000;
+    --gw-danger: #ff5f5f;
+    --gw-danger-contrast: #1a0303;
+    --gw-log-bg: #030503;
+    --gw-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+
+    --bs-body-bg: var(--gw-bg);
+    --bs-body-color: var(--gw-text);
+    --bs-body-color-rgb: 184, 255, 184;
+    --bs-secondary-color: var(--gw-text-dim);
+    --bs-border-color: var(--gw-border);
+    --bs-border-color-translucent: var(--gw-border);
+    --bs-tertiary-bg: var(--gw-surface-2);
+    --bs-secondary-bg: var(--gw-surface);
+    --bs-primary: var(--gw-accent);
+    --bs-primary-rgb: 57, 255, 106;
+    --bs-link-color: var(--gw-accent);
+    --bs-link-hover-color: #6dffa0;
+    --bs-focus-ring-color: rgba(57, 255, 106, 0.25);
+    --bs-warning: var(--gw-warn);
+    --bs-warning-rgb: 255, 176, 0;
+    --bs-danger: var(--gw-danger);
+    --bs-danger-rgb: 255, 95, 95;
+    --bs-success: var(--gw-accent);
+    --bs-success-rgb: 57, 255, 106;
+    --bs-card-bg: var(--gw-surface);
+    --bs-list-group-bg: var(--gw-surface);
+    --bs-list-group-border-color: var(--gw-border);
+    --bs-list-group-color: var(--gw-text);
+    --bs-list-group-hover-bg: var(--gw-surface-2);
+    --bs-btn-font-family: var(--gw-mono);
+}
+
+/* Estilos por defecto de toda la aplicación. */
+@layer base {
+    html,
+    body {
+        min-height: 100%;
+        background: var(--gw-bg);
+        color: var(--gw-text);
+        font-family: var(--gw-mono);
+    }
+
+    body {
+        margin: 0;
+    }
+
+    ::-webkit-scrollbar {
+        width: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--gw-border);
+        border-radius: 6px;
+    }
+
+    ::selection {
+        background: rgba(57, 255, 106, 0.3);
+    }
+}
+
+/* Piezas que comparten varios componentes. */
+@layer components {
+    /* Recuadro principal y recuadro secundario o de solo lectura. */
+    .gw-panel {
+        border: 1px solid var(--gw-border);
+        border-radius: var(--bs-border-radius);
+        background: var(--gw-surface);
+    }
+
+    .gw-panel-soft {
+        border: 1px solid var(--gw-border);
+        border-radius: var(--bs-border-radius);
+        background: var(--gw-surface-2);
+    }
+
+    /* Lo que espera una respuesta: borde de acento con resplandor. */
+    .gw-glow {
+        border-color: var(--gw-accent);
+        box-shadow: 0 0 14px rgba(57, 255, 106, 0.08);
+    }
+
+    .gw-clickable {
+        cursor: pointer;
+        transition: border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .gw-clickable:hover {
+        border-color: var(--gw-accent);
+        transform: translateY(-1px);
+        box-shadow: 0 0 12px rgba(57, 255, 106, 0.15);
+    }
+
+    /* Título de bloque en versalitas pequeñas y apagadas. */
+    .gw-section-title {
+        font-size: 0.875em;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--gw-text-dim);
+    }
+
+    /* Franja de error encima de todo. */
+    .gw-alert-error {
+        border: 1px solid var(--gw-danger);
+        background: var(--gw-surface-2);
+        color: var(--gw-danger);
+    }
+
+    /* Punto de la marca, con el resplandor del acento. */
+    .gw-brand-dot {
+        color: var(--gw-accent);
+        text-shadow: 0 0 8px rgba(57, 255, 106, 0.6);
+    }
+
+    .badge-status-running {
+        background: rgba(57, 255, 106, 0.12);
+        color: var(--gw-accent);
+    }
+
+    .badge-status-waiting {
+        background: rgba(255, 176, 0, 0.12);
+        color: var(--gw-warn);
+    }
+
+    .badge-status-idle {
+        background: rgba(184, 255, 184, 0.06);
+        color: var(--gw-text-dim);
+    }
+
+    .badge-status-closed {
+        background: transparent;
+        color: var(--gw-text-dim);
+    }
+
+    .badge-risk-low {
+        background: rgba(57, 255, 106, 0.12);
+        color: var(--gw-accent);
+    }
+
+    .badge-risk-medium {
+        background: rgba(255, 176, 0, 0.14);
+        color: var(--gw-warn);
+    }
+
+    .badge-risk-high {
+        background: rgba(255, 95, 95, 0.16);
+        color: var(--gw-danger);
+    }
+
+    .badge-risk-blocked {
+        background: var(--gw-danger);
+        color: var(--gw-danger-contrast);
+    }
+
+    .gw-host-tag {
+        font-family: var(--gw-mono);
+        font-size: 0.78rem;
+        color: var(--gw-text-dim);
+    }
+
+    .btn-gw-accent {
+        border-color: var(--gw-accent);
+        background: var(--gw-accent);
+        color: var(--gw-accent-contrast);
+        font-weight: 700;
+    }
+
+    .btn-gw-accent:hover,
+    .btn-gw-accent:focus {
+        filter: brightness(1.1);
+        color: var(--gw-accent-contrast);
+        box-shadow: 0 0 10px rgba(57, 255, 106, 0.4);
+    }
+
+    .btn-outline-gw-danger {
+        border: 1px solid var(--gw-danger);
+        background: transparent;
+        color: var(--gw-danger);
+    }
+
+    .btn-outline-gw-danger:hover {
+        background: var(--gw-danger);
+        color: var(--gw-danger-contrast);
+    }
+
+    .btn:disabled,
+    .btn.disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+    }
+
+    .btn:disabled:hover,
+    .btn.disabled:hover {
+        filter: none;
+        box-shadow: none;
+        background: transparent;
+        color: inherit;
+    }
+
+    /* Registro de una sesión: prompt, salida, errores y notas. */
+    .gw-log {
+        display: flex;
+        flex-direction: column;
+        height: 420px;
+        overflow-y: auto;
+        padding: 1rem;
+        border: 1px solid var(--gw-border);
+        background: var(--gw-log-bg);
+        font-family: var(--gw-mono);
+        font-size: 0.86rem;
+    }
+
+    .gw-log-prompt {
+        color: var(--gw-accent);
+        font-weight: 700;
+    }
+
+    .gw-log-output {
+        max-height: 260px;
+        overflow-y: auto;
+        margin: 0.35rem 0 0;
+        padding-left: 1.1rem;
+        border-left: 2px solid var(--gw-border);
+        color: var(--gw-text);
+        font-size: 0.85em;
+        white-space: pre-wrap;
+    }
+
+    .gw-log-error {
+        color: var(--gw-danger);
+    }
+
+    .gw-log-note {
+        color: var(--gw-text-dim);
+        font-size: 0.8rem;
+        font-style: italic;
+    }
+
+    .gw-diff-add {
+        color: var(--gw-accent);
+    }
+
+    .gw-diff-del {
+        color: var(--gw-danger);
+    }
+
+    .gw-diff-ctx {
+        color: var(--gw-text-dim);
+    }
+
+    .gw-cursor-blink {
+        display: inline-block;
+        width: 0.55em;
+        background: var(--gw-accent);
+        animation: gw-blink 1s step-start infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .gw-cursor-blink {
+            animation: none;
+        }
+    }
+}
+
+@keyframes gw-blink {
+    50% {
+        opacity: 0;
+    }
+}
