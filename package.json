@@ -1,0 +1,52 @@
+{
+    "name": "mcp-gateway",
+    "version": "0.1.0",
+    "description": "MCP Gateway — intermediario con aprobación humana entre un agente MCP y un servidor remoto vía SSH",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@12.8.1+sha512.f64ba907507f5ceafe06c8d38e6052d0179444580ec1279ddd5bfc11cb48aa8a2644b66598e07e761da84872a9fc57d5f902b87fa49d024198d558612aabbe45",
+    "scripts": {
+        "dev": "concurrently -n backend,frontend -c green,blue \"pnpm run dev:backend\" \"pnpm run dev:frontend\"",
+        "dev:backend": "node --watch-path=backend --env-file-if-exists=backend/.env backend/server.ts",
+        "dev:frontend": "vite --config frontend/vite.config.ts",
+        "build": "vite build --config frontend/vite.config.ts",
+        "start": "pnpm run build && node --env-file-if-exists=backend/.env backend/server.ts",
+        "check:backend": "tsc -p backend/tsconfig.json",
+        "check:frontend": "svelte-check --tsconfig frontend/tsconfig.app.json",
+        "test": "node --test backend/test/**/*.test.ts",
+        "inspector": "pnpm dlx @modelcontextprotocol/inspector node backend/server.ts"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "@xterm/addon-fit": "^0.11.0",
+        "@xterm/xterm": "^6.0.0",
+        "better-sqlite3": "^13.0.3",
+        "bootstrap": "^5.3.8",
+        "diff": "^9.0.0",
+        "express": "^5.3.0",
+        "ssh2": "^1.17.0",
+        "strip-ansi": "^7.2.0",
+        "ws": "^8.22.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@fortawesome/fontawesome-free": "^7.3.1",
+        "@sveltejs/vite-plugin-svelte": "^7.3.1",
+        "@tailwindcss/vite": "^4.3.5",
+        "@tsconfig/svelte": "^5.0.8",
+        "@types/better-sqlite3": "^9.6.0",
+        "@types/express": "^5.0.6",
+        "@types/node": "^22.20.5",
+        "@types/ssh2": "^1.15.6",
+        "@types/ws": "^8.18.2",
+        "concurrently": "^10.0.7",
+        "svelte": "^5.57.3",
+        "svelte-check": "^4.7.8",
+        "tailwindcss": "^4.3.5",
+        "typescript": "~6.0.3",
+        "vite": "^8.3.6"
+    },
+    "engines": {
+        "node": ">=22"
+    }
+}
