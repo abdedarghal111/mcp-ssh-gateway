@@ -1,0 +1,58 @@
+---
+name: diseno-terminal
+description: Sistema de diseño «terminal verde» del panel de mcp-gateway: tipografía, colores, piezas, estados, iconos y avisos. Úsala siempre que vayas a tocar App.svelte, cualquier componente .svelte, app.css o los textos de la interfaz, o a crear una pantalla nueva.
+---
+
+# Diseño: terminal verde
+
+Un terminal de fósforo verde sobre negro, con la claridad de una consola de operador: se ve qué pide la IA, cuánto riesgo tiene y qué ha pasado de verdad. Los estilos están en `frontend/src/app.css` (variables y clases `gw-*`) y en el marcado de los componentes: Bootstrap para los componentes y Tailwind con el prefijo `tw:` para la maquetación.
+
+## Tipografía
+
+- Una sola familia, monoespaciada y del sistema: `--gw-mono` (Cascadia Code, Consolas, Fira Code…). Bootstrap y xterm la heredan.
+- La jerarquía se marca con peso, tamaño y color, no con otra fuente.
+
+## Colores
+
+Siempre con las variables, nunca con valores sueltos:
+
+- Fondo `--gw-bg` `#060a06`; superficies `--gw-surface` `#0a120a` y `--gw-surface-2` `#0e1a0e`; bordes `--gw-border` `#1f3d1f`.
+- Texto `--gw-text` `#b8ffb8`, destacado `--gw-text-bright` `#ccffcc` y apagado `--gw-text-dim` `#5f8f5f`.
+- Acento verde `--gw-accent` `#39ff6a` para lo principal, lo que está en marcha y lo añadido en un diff.
+- Ámbar `--gw-warn` `#ffb000` para esperar una decisión, el riesgo medio y lo caducado.
+- Rojo `--gw-danger` `#ff5f5f` para denegar, cancelar, el riesgo alto, los errores y lo borrado en un diff.
+- Las variables `--bs-*` de Bootstrap se redefinen en `app.css` para que sus componentes salgan ya con el tema.
+- En Tailwind, los mismos colores son utilidades `gw-*`: `tw:text-gw-accent`, `tw:bg-gw-surface`, `tw:border-gw-border`…
+
+## Piezas
+
+- Recuadro: `gw-panel` (borde y fondo `--gw-surface`); `gw-panel-soft` (`--gw-surface-2`) para lo secundario o lo de solo lectura.
+- `gw-glow` con borde de acento para lo que espera respuesta, como una solicitud entrante.
+- `gw-alert-error` para la franja de error.
+- `gw-clickable` para las filas que abren algo.
+- Insignias: `SessionStatusBadge` (`badge-status-*`) para el estado de la sesión y `RiskBadge` (`badge-risk-*`) para el riesgo.
+- Estados con símbolo y texto: `●` ejecutando, `◐` esperando, `◇` conectado sin nada, `○` sin nada o cerrada.
+- `gw-host-tag` para el servidor (`@host`) y el nombre real del tool (`run_command()`).
+- Registro (`gw-log`): cada entrada empieza con el prompt `$` (`gw-log-prompt`), la salida va con raya a la izquierda (`gw-log-output`), los errores en rojo (`gw-log-error`) y las notas apagadas en cursiva (`gw-log-note`).
+- Diffs con `gw-diff-add`, `gw-diff-del` y `gw-diff-ctx`.
+- `gw-cursor-blink` para lo que sigue en marcha.
+- La terminal en vivo (`LiveTerminal.svelte`) usa xterm con los colores del tema.
+- Botones: `btn-gw-accent` para la acción principal, `btn-outline-secondary` para las secundarias y `btn-outline-gw-danger` para denegar, cancelar o cerrar. Las acciones son siempre botones, nunca enlaces.
+- Títulos de bloque con `gw-section-title` (versalitas pequeñas y apagadas), con el recuento a la derecha.
+- Vacíos entre paréntesis y apagados: «(ninguna todavía)».
+- Las pantallas nuevas se construyen con estas mismas piezas.
+
+## Reglas
+
+- Siempre oscuro: un solo mundo visual, que no sigue la preferencia del sistema.
+- Legibilidad primero: contraste alto y todo visible de un vistazo, con el contenido centrado y un ancho máximo de 980 px.
+- Colores planos; el único brillo es el resplandor verde del acento.
+- Textos cortos, en minúscula y en el tono de una consola («aprobar una vez», «expiró sin respuesta»), en español de España.
+- Junto a cada etiqueta amable va siempre lo que pasa de verdad por debajo: el nombre real del tool, el comando exacto, el diff y el resultado real con su código de salida.
+- Lo que escribe la IA se muestra como lo que es, sin verificar, y nunca se interpreta como marcado.
+- Los secretos no se muestran nunca. Los campos de contraseña van con `type="password"`, `autocomplete="off"` y una nota que recuerda que la IA no la ve.
+- Las acciones que cortan algo en marcha piden confirmación y quedan lejos del sitio donde estaba «aprobar», para que un doble clic no las active.
+- Los iconos son de Font Awesome (`<i class="fa-solid fa-…">`). Los botones que solo llevan icono tienen `aria-label`.
+- Los errores van en una franja con borde rojo encima de todo, empezando por `!`.
+- Lo que llega mientras la pestaña no se mira se avisa con una notificación del sistema (`notify.ts`); si la pestaña está a la vista, basta con verlo aparecer.
+- Las animaciones respetan `prefers-reduced-motion`.
