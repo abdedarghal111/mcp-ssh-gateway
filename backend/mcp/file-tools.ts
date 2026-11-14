@@ -4,6 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { DiffEngine } from '../diff-engine.ts'
 import { ErrorMessage } from '../lib/error-message.ts'
 import { RiskClassifier } from '../risk-classifier.ts'
 import { ToolGroup } from './tool-group.ts'
@@ -60,7 +61,7 @@ export class FileTools extends ToolGroup {
                 const item = approvals.createApproved({ type: 'propose_file_edit', sessionId: session.id, tool: 'propose_file_edit', host: session.host, detail: path, risk: 'low' })
 
                 try {
-                    const staged = diffs.propose(path, await client.readFile(path), new_content)
+                    const staged = diffs.propose({ sessionId: session.id, host: session.host }, path, await client.readFile(path), new_content)
                     approvals.attachOutcome(item.id, { output: `diff generado (edit_id: ${staged.id})` })
                     audit.record({ actionType: 'propose_file_edit', detail: path, sessionToken: token, result: 'diff generado' })
                     return ToolGroup.text(JSON.stringify({ edit_id: staged.id, diff: staged.diff }))
@@ -88,9 +89,10 @@ export class FileTools extends ToolGroup {
                 const session = this.requireSession(token)
                 this.requireConnectedClient(session)
 
-                const staged = diffs.get(edit_id)
+                // Solo una edición propuesta en esta sesión y contra este mismo servidor.
+                const staged = diffs.get(edit_id, { sessionId: session.id, host: session.host })
                 if (!staged) {
-                    return ToolGroup.error(`No existe ningún edit_id pendiente con ese id: ${edit_id}`)
+                    return ToolGroup.error(`No existe ningún edit_id pendiente con ese id en esta sesión y servidor: ${edit_id}`)
                 }
 
                 const risk = RiskClassifier.classifyFileEdit(staged.path)
@@ -114,7 +116,12 @@ export class FileTools extends ToolGroup {
                 }
 
                 try {
-                    await this.currentClient(session).writeFile(staged.path, staged.newContent)
+                    const client = this.currentClient(session)
+                    // Si el archivo cambió desde la propuesta, el diff aprobado ya no es lo que se escribiría.
+                    if (DiffEngine.hash(await client.readFile(staged.path)) !== staged.originalHash) {
+                        throw new Error('El archivo ha cambiado desde que se propuso la edición; no se escribe nada. Vuelve a llamar a propose_file_edit.')
+                    }
+                    await client.writeFile(staged.path, staged.newContent)
                     diffs.clear(edit_id)
                     approvals.attachOutcome(item.id, { output: `archivo actualizado: ${staged.path}` })
                     audit.record({ actionType: 'apply_file_edit', detail: staged.path, sessionToken: token, riskLevel: risk, approved: true, result: 'ok' })
