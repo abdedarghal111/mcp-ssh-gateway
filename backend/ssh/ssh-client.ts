@@ -23,17 +23,29 @@ export type AuthMethod = 'key' | 'password' | null
 export interface SshClientEvents {
     /** Texto ya decodificado de la terminal, sin caracteres multibyte partidos. */
     data: [string]
+    /** La terminal ya está abierta y lista. */
+    opened: []
     closed: []
+    /** Sudo pide la contraseña y espera a que la persona la escriba. */
     'sudo-prompt': []
+    /** Ya no hay ninguna contraseña de sudo esperando. */
+    'sudo-answered': []
 }
 
 /**
  * Una sola terminal PTY por conexión, compartida entre la IA (`run_command`) y la persona (terminal
  * en vivo del panel). Lo que el gateway no sabe manejar solo (2FA, preguntas del servidor, sudo)
  * aparece ahí y la persona lo responde escribiendo directamente.
+ *
+ * Cada instancia conecta una sola vez: cerrada (por la persona, la IA o el servidor) ya no se
+ * reabre, y para volver hay que pasar otra vez por `connect_server`.
  */
 export class SshClient extends EventEmitter<SshClientEvents> {
     static readonly #SUDO_WARNING_COOLDOWN_MS = 5_000
+    /** Salida reciente que se guarda para enseñarla al reabrir el panel. */
+    static readonly #HISTORY_LIMIT = 100_000
+    /** Sin paginador: `less` dejaría la terminal esperando teclas y el comando no terminaría nunca. */
+    static readonly #SHELL_SETUP = 'export PAGER=cat GIT_PAGER=cat SYSTEMD_PAGER=cat MANPAGER=cat'
 
     readonly #sessionId: string
     readonly #profile: HostProfile
@@ -44,6 +56,9 @@ export class SshClient extends EventEmitter<SshClientEvents> {
     #shell: ClientChannel | null = null
     #connectPromise: Promise<void> | null = null
     #queue: Promise<unknown> = Promise.resolve()
+    #ended = false
+    #history = ''
+    #waitingForSudo = false
     #sudoWarned = false
     #authMethod: AuthMethod = null
     #keyFoundButRejected = false
@@ -109,8 +124,21 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         return this.#keyJustInstalled
     }
 
+    /** Salida reciente de la terminal, para quien abre el panel cuando ya estaba en marcha. */
+    get history(): string {
+        return this.#history
+    }
+
+    /** Sudo está esperando la contraseña en la terminal. */
+    get waitingForSudo(): boolean {
+        return this.#waitingForSudo
+    }
+
     /** Conecta y abre la terminal; varias llamadas a la vez comparten la misma conexión. */
     connect(): Promise<void> {
+        if (this.#ended) {
+            return Promise.reject(new Error('Esta conexión SSH ya se cerró. Llama a connect_server de nuevo.'))
+        }
         if (!this.#connectPromise) {
             this.#connectPromise = this.#establish().catch((err: unknown) => {
                 this.#connectPromise = null
@@ -123,6 +151,10 @@ export class SshClient extends EventEmitter<SshClientEvents> {
     /** Escribe en la terminal: tanto lo que teclea la persona como los comandos de la IA. */
     write(data: string | Buffer): void {
         this.#shell?.write(data)
+        // Con Intro (o Ctrl+C) la contraseña de sudo ya está respondida, bien o mal.
+        if (/[\r\n\x03]/.test(data.toString())) {
+            this.#setWaitingForSudo(false)
+        }
     }
 
     /** Ajusta el PTY al tamaño del xterm del panel; si no, se queda en 80x24 y top, less o nano se ven rotos. */
@@ -160,13 +192,18 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         return run
     }
 
+    /** Lee un archivo de texto; rechaza los que no son UTF-8 para no estropearlos al editarlos. */
     readFile(remotePath: string): Promise<string> {
         return this.#withSftp((sftp) => new Promise((resolve, reject) => {
             sftp.readFile(remotePath, (err, buffer) => {
                 if (err) {
                     reject(err)
-                } else {
-                    resolve(buffer.toString('utf8'))
+                    return
+                }
+                try {
+                    resolve(new TextDecoder('utf-8', { fatal: true }).decode(buffer))
+                } catch {
+                    reject(new Error(`${remotePath} no es un archivo de texto UTF-8: no se puede leer ni editar con estos tools.`))
                 }
             })
         }))
@@ -184,8 +221,9 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         }))
     }
 
-    /** Cierra la terminal y la conexión. */
+    /** Cierra la terminal y la conexión para siempre, también si aún se estaba estableciendo. */
     disconnect(): void {
+        this.#ended = true
         const hadShell = this.#shell !== null
         this.#shell?.end()
         this.#client?.end()
@@ -200,11 +238,23 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         this.#keyFoundButRejected = false
         this.#keyJustInstalled = false
         const keyDetail = await this.#tryStoredKey()
+        this.#throwIfEnded()
 
         if (!this.#client) {
             await this.#connectWithPassword(keyDetail)
+            this.#throwIfEnded()
         }
         await this.#openShell()
+    }
+
+    /** Si se desconectó mientras se establecía, cierra lo que se haya abierto entretanto. */
+    #throwIfEnded(): void {
+        if (!this.#ended) {
+            return
+        }
+        this.#client?.end()
+        this.#client = null
+        throw new Error('La conexión SSH se cerró mientras se establecía.')
     }
 
     /**
@@ -243,6 +293,7 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         if (outcome === 'expired') {
             throw new Error('Nadie respondió a tiempo la solicitud de conexión SSH.')
         }
+        this.#throwIfEnded()
 
         this.#client = await SshClient.open(this.#profile, { password: outcome.password })
         this.#authMethod = 'password'
@@ -272,17 +323,27 @@ export class SshClient extends EventEmitter<SshClientEvents> {
                     reject(err)
                     return
                 }
+                if (this.#ended) {
+                    stream.end()
+                    client.end()
+                    reject(new Error('La conexión SSH se cerró mientras se establecía.'))
+                    return
+                }
                 this.#shell = stream
+                this.#history = ''
                 this.#listenToShell(stream, client)
                 resolve()
             })
         })
+        this.#queue = this.#runNow(SshClient.#SHELL_SETUP).catch(() => undefined)
+        this.emit('opened')
     }
 
     #listenToShell(stream: ClientChannel, client: Client): void {
         stream.on('data', (chunk: Buffer) => this.#onData(this.#stdoutDecoder.write(chunk)))
         stream.stderr.on('data', (chunk: Buffer) => this.#onData(this.#stderrDecoder.write(chunk)))
         stream.on('close', () => {
+            this.#ended = true
             // Un comando en curso termina con un error claro en vez de esperar un marcador que ya no llegará.
             this.#task.abort(new Error('La terminal SSH se cerró antes de que terminara el comando.'))
             // Sin end() la conexión TCP quedaría viva y huérfana aunque la terminal se haya cerrado.
@@ -296,16 +357,37 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         if (!text) {
             return
         }
+        this.#history = SshClient.#trimHistory(this.#history + text)
         this.emit('data', text)
 
         // Solo se avisa: la contraseña de sudo nunca se intercepta; la persona la escribe en la terminal.
-        if (!this.#sudoWarned && SudoPrompt.detect(text)) {
-            this.#sudoWarned = true
-            this.emit('sudo-prompt')
-            setTimeout(() => {
-                this.#sudoWarned = false
-            }, SshClient.#SUDO_WARNING_COOLDOWN_MS)
+        if (SudoPrompt.detect(text)) {
+            this.#setWaitingForSudo(true)
         }
+    }
+
+    #setWaitingForSudo(waiting: boolean): void {
+        if (waiting === this.#waitingForSudo) {
+            // Un prompt repetido (contraseña errónea) vuelve a avisar, pero no más de una vez cada pocos segundos.
+            if (waiting && !this.#sudoWarned) {
+                this.#warnSudo()
+            }
+            return
+        }
+        this.#waitingForSudo = waiting
+        if (waiting) {
+            this.#warnSudo()
+        } else {
+            this.emit('sudo-answered')
+        }
+    }
+
+    #warnSudo(): void {
+        this.#sudoWarned = true
+        this.emit('sudo-prompt')
+        setTimeout(() => {
+            this.#sudoWarned = false
+        }, SshClient.#SUDO_WARNING_COOLDOWN_MS)
     }
 
     /**
@@ -313,6 +395,9 @@ export class SshClient extends EventEmitter<SshClientEvents> {
      * terminal compartida, sin cerrar la sesión.
      */
     async #runNow(command: string, itemId?: string): Promise<ExecResult> {
+        if (!this.#shell) {
+            throw new Error('La terminal SSH ya no está abierta. Llama a connect_server de nuevo.')
+        }
         const marker = `__MCP_DONE_${crypto.randomUUID()}__`
         const typed = ShellCommand.needsScript(command) ? await this.#stageScript(command) : command
 
@@ -321,6 +406,7 @@ export class SshClient extends EventEmitter<SshClientEvents> {
             const stop = () => {
                 this.off('data', onChunk)
                 this.#task.finish()
+                this.#setWaitingForSudo(false)
             }
             const onChunk = (text: string) => {
                 buffer += text
@@ -335,8 +421,8 @@ export class SshClient extends EventEmitter<SshClientEvents> {
                 reject(reason)
             })
             this.on('data', onChunk)
-            // Comando y marcador en una sola línea: el PTY solo hace eco de una línea y se sabe descartar.
-            this.write(`${typed}; echo "${marker}:$?"\n`)
+            // Todo en una sola línea: bash la lee entera antes de ejecutar nada, también con sudo.
+            this.write(`${ShellCommand.typedLine(typed, marker)}\n`)
         })
     }
 
@@ -357,7 +443,7 @@ export class SshClient extends EventEmitter<SshClientEvents> {
             })
             const remotePath = `${home}/.mcp-gateway-cmd-${crypto.randomUUID()}.sh`
             await new Promise<void>((resolve, reject) => {
-                sftp.writeFile(remotePath, `${command}\n`, { mode: 0o600 }, (err) => {
+                sftp.writeFile(remotePath, ShellCommand.scriptContent(command), { mode: 0o600 }, (err) => {
                     if (err) {
                         reject(err)
                     } else {
@@ -403,6 +489,17 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         this.#client = null
         this.#connectPromise = null
         this.#authMethod = null
+        this.#setWaitingForSudo(false)
+    }
+
+    /** Recorta el historial por el principio, empezando en una línea entera. */
+    static #trimHistory(history: string): string {
+        if (history.length <= SshClient.#HISTORY_LIMIT) {
+            return history
+        }
+        const cut = history.slice(-SshClient.#HISTORY_LIMIT)
+        const firstNewline = cut.indexOf('\n')
+        return firstNewline === -1 ? cut : cut.slice(firstNewline + 1)
     }
 
     static #expandHome(filePath: string): string {

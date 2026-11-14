@@ -20,12 +20,14 @@ export interface SshClientRegistryEvents {
  * terminal ni historial. Así «abrir sesión, conectar, ejecutar, desconectar, cerrar» encaja uno a uno.
  */
 export class SshClientRegistry extends EventEmitter<SshClientRegistryEvents> {
+    readonly #sessions: SessionManager
     readonly #hostAuth: HostAuth
     readonly #keyInstaller: SshKeyInstaller
     readonly #bySession = new Map<string, SshClient>()
 
     constructor(sessions: SessionManager, hostAuth: HostAuth, keyInstaller: SshKeyInstaller) {
         super()
+        this.#sessions = sessions
         this.#hostAuth = hostAuth
         this.#keyInstaller = keyInstaller
         // Una sesión cerrada (por la IA, la persona o la caducidad) no deja su conexión viva.
@@ -36,8 +38,12 @@ export class SshClientRegistry extends EventEmitter<SshClientRegistryEvents> {
      * Devuelve la conexión de la sesión o crea una nueva con el servidor indicado. Una conexión
      * desconectada se sustituye, porque reutilizarla volvería al servidor anterior en lugar del
      * que acaba de elegir la IA. Una que aún está conectando no se sustituye: quedaría huérfana.
+     * @throws Error si la sesión ya está cerrada: nadie quitaría después esa conexión.
      */
     getOrCreate(sessionId: string, profile: HostProfile): SshClient {
+        if (this.#sessions.get(sessionId)?.status !== 'active') {
+            throw new Error('La sesión ya está cerrada: no se abre ninguna conexión nueva.')
+        }
         const existing = this.#bySession.get(sessionId)
         if (existing && (existing.connected || existing.connecting)) {
             return existing
