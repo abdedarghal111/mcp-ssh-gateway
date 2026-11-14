@@ -9,6 +9,9 @@ import type { TerminalFeed } from './TerminalFeed.svelte.ts'
 
 /** Une un xterm con la terminal de una sesión mientras la caja siga en pantalla. */
 export class XtermView {
+    /** Secuencia que deja la terminal como nueva, sin pantalla ni historial de desplazamiento. */
+    static readonly #FULL_RESET = '\x1bc'
+
     readonly #terminal: Terminal
     readonly #observer: ResizeObserver
     readonly #detach: () => void
@@ -33,10 +36,9 @@ export class XtermView {
         this.#terminal.onData((data) => feed.input(data))
         this.#detach = feed.attach({
             write: (chunk) => this.#terminal.write(chunk),
-            replace: (history) => {
-                this.#terminal.reset()
-                this.#terminal.write(history)
-            },
+            // El borrado (`ESC c`) va en la misma cola que los trozos en vivo: `reset()` borraría al momento
+            // y los trozos aún en cola se pintarían después, repetidos con el historial.
+            replace: (history) => this.#terminal.write(`${XtermView.#FULL_RESET}${history}`),
         })
 
         this.#observer = new ResizeObserver(() => fitAddon.fit())
