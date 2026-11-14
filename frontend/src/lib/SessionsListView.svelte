@@ -56,7 +56,7 @@
         >
             <SessionSummary {session} status={store.statusOf(session)} />
             <div class="tw:text-right tw:text-sm tw:text-gw-text-dim">
-                {#if store.sudoWaitingSessionIds.has(session.id)}
+                {#if store.terminalOf(session.id).waitingForSudo}
                     <div class="tw:text-gw-warn">◐ sudo espera contraseña</div>
                 {/if}
                 <div>{commandCount(session.id)} comandos</div>

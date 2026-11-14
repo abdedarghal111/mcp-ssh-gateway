@@ -14,7 +14,7 @@ export class SessionState {
      * Estado de la sesión. Por orden de prioridad: cerrada, esperando una aprobación, ejecutando algo,
      * con servidor conectado o sin nada.
      */
-    static derive(session: Session, items: PendingItem[], connectedSessionIds: ReadonlySet<string>): DerivedStatus {
+    static derive(session: Session, items: PendingItem[], connected: boolean): DerivedStatus {
         if (session.status === 'closed') {
             return 'closed'
         }
@@ -24,7 +24,7 @@ export class SessionState {
         if (items.some((item) => PendingState.isRunning(item))) {
             return 'running'
         }
-        if (connectedSessionIds.has(session.id)) {
+        if (connected) {
             return 'connected-idle'
         }
         return 'idle'

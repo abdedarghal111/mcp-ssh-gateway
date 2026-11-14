@@ -18,7 +18,8 @@
     // Lo ya decidido va al historial; lo que espera tu decisión, en su propio bloque.
     let history = $derived(items.filter((item) => item.status !== 'pending'))
     let waiting = $derived(items.filter((item) => item.status === 'pending'))
-    let isConnected = $derived(store.connectedSessionIds.has(session.id))
+    let terminal = $derived(store.terminalOf(session.id))
+    let isConnected = $derived(terminal.connected)
     let isClosed = $derived(session.status === 'closed')
     let log: HTMLDivElement | undefined = $state()
 
@@ -38,7 +39,7 @@
 <div class="gw-panel tw:mb-4 tw:flex tw:flex-wrap tw:items-center tw:gap-4 tw:p-4">
     <SessionSummary {session} status={store.statusOf(session)} />
     <div class="tw:flex tw:gap-2">
-        <button class="btn btn-outline-secondary btn-sm" disabled={!isConnected} onclick={() => store.closeServer(session.id)}>
+        <button class="btn btn-outline-secondary btn-sm" disabled={!isConnected} onclick={() => terminal.close()}>
             cerrar servidor
         </button>
         <button class="btn btn-outline-gw-danger btn-sm" disabled={isClosed} onclick={() => store.closeSession(session.id)}>
@@ -86,7 +87,7 @@
             </div>
         {:else if isConnected}
             <div class="gw-panel tw:p-2">
-                <LiveTerminal {store} sessionId={session.id} />
+                <LiveTerminal feed={terminal} />
             </div>
         {:else}
             <div class="gw-panel-soft tw:p-2 tw:text-sm tw:text-gw-text-dim">
