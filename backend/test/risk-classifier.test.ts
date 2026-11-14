@@ -11,6 +11,12 @@ test('bloquea rm -rf /', () => {
     assert.equal(RiskClassifier.classifyCommand('  rm  -fr  / '), 'blocked')
 })
 
+test('bloquea las otras formas de borrar la raíz', () => {
+    for (const command of ['rm -rf /*', 'rm -r -f /', 'rm -R /', 'sudo rm -rf /', 'rm --recursive --force /', 'rm -rf --no-preserve-root /', 'ls && rm -rf "/"']) {
+        assert.equal(RiskClassifier.classifyCommand(command), 'blocked', command)
+    }
+})
+
 test('bloquea dd, mkfs, la bomba fork y la escritura en /dev/sd*', () => {
     assert.equal(RiskClassifier.classifyCommand('dd if=/dev/zero of=/dev/sda'), 'blocked')
     assert.equal(RiskClassifier.classifyCommand('mkfs.ext4 /dev/sda1'), 'blocked')
@@ -52,4 +58,10 @@ test('editar archivos críticos es de alto riesgo y el resto, medio', () => {
     assert.equal(RiskClassifier.classifyFileEdit('/etc/nginx/nginx.conf'), 'high')
     assert.equal(RiskClassifier.classifyFileEdit('/etc/passwd'), 'high')
     assert.equal(RiskClassifier.classifyFileEdit('/home/user/proyecto/index.js'), 'medium')
+})
+
+test('los archivos críticos se reconocen aunque la ruta esté escrita de otra forma', () => {
+    for (const filePath of ['//etc/sudoers', '/./etc/hosts', '../../etc/passwd', '.ssh/authorized_keys', '/home/user/.ssh/authorized_keys']) {
+        assert.equal(RiskClassifier.classifyFileEdit(filePath), 'high', filePath)
+    }
 })
