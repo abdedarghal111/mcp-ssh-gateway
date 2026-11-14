@@ -48,14 +48,16 @@ export class SessionTools extends ToolGroup {
             'list_pending',
             {
                 title: 'Listar pendientes',
-                description: 'Lista las acciones actualmente en espera de aprobación humana. Solo lectura, auto-aprobado.',
+                description: 'Lista las acciones de esta sesión que siguen en espera de aprobación humana. Solo lectura, auto-aprobado.',
                 inputSchema: {
                     token: z.string(),
                 },
             },
             async ({ token }) => {
-                this.requireSession(token)
-                return ToolGroup.text(JSON.stringify(this.deps.approvals.list()))
+                const session = this.requireSession(token)
+                // Solo lo de esta sesión y aún sin decidir: el resto puede llevar salidas y archivos de otras sesiones.
+                const pending = this.deps.approvals.list().filter((item) => item.sessionId === session.id && item.status === 'pending')
+                return ToolGroup.text(JSON.stringify(pending))
             },
         )
 
