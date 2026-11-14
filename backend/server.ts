@@ -20,6 +20,7 @@ import { ApprovalRoutes } from './routes/approvals.ts'
 import { HostAuthRoutes } from './routes/host-auth.ts'
 import { SessionRoutes } from './routes/sessions.ts'
 import { SessionManager } from './session-manager.ts'
+import { HostKeyVerifier } from './ssh/host-key-verifier.ts'
 import { SshClientRegistry } from './ssh/ssh-client-registry.ts'
 import { SshKeyInstaller } from './ssh/ssh-key-installer.ts'
 import { McpHttpTransport } from './transports/mcp-http.ts'
@@ -35,8 +36,9 @@ const approvals = new ApprovalBus(config.approvalTimeoutMs)
 const sessions = new SessionManager(config)
 const hostCache = new HostCache(path.join(dataDir, 'hosts-cache.json'))
 const hostAuth = new HostAuth(approvals, config.approvalTimeoutMs)
-const keyInstaller = new SshKeyInstaller(approvals, hostCache, path.join(dataDir, 'generated_keys'))
-const sshClients = new SshClientRegistry(sessions, hostAuth, keyInstaller)
+const hostKeys = new HostKeyVerifier(hostCache)
+const keyInstaller = new SshKeyInstaller(approvals, hostCache, path.join(dataDir, 'generated_keys'), hostKeys)
+const sshClients = new SshClientRegistry(sessions, hostAuth, keyInstaller, hostKeys)
 const diffs = new DiffEngine()
 const originGuard = new OriginGuard(config.host)
 const mcpFactory = new McpServerFactory({

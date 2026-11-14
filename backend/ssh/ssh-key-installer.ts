@@ -8,6 +8,7 @@ import path from 'node:path'
 import type { ApprovalBus } from '../approval-bus.ts'
 import { HostCache, type HostProfile } from '../host-cache.ts'
 import { ErrorMessage } from '../lib/error-message.ts'
+import type { HostKeyVerifier } from './host-key-verifier.ts'
 import type { RunningTask } from './running-task.ts'
 import { SshClient } from './ssh-client.ts'
 
@@ -20,12 +21,14 @@ export class SshKeyInstaller {
     readonly #approvals: ApprovalBus
     readonly #hostCache: HostCache
     readonly #keysDir: string
+    readonly #verifier: HostKeyVerifier
 
     /** @param keysDir Carpeta de las claves generadas; vive en `data/` porque las genera el gateway. */
-    constructor(approvals: ApprovalBus, hostCache: HostCache, keysDir: string) {
+    constructor(approvals: ApprovalBus, hostCache: HostCache, keysDir: string, verifier: HostKeyVerifier) {
         this.#approvals = approvals
         this.#hostCache = hostCache
         this.#keysDir = keysDir
+        this.#verifier = verifier
     }
 
     /**
@@ -81,7 +84,7 @@ export class SshKeyInstaller {
 
     /** Ejecuta el comando en una conexión aparte, cancelable desde el panel. */
     async #runRemote(profile: HostProfile, password: string, command: string, itemId: string, task: RunningTask): Promise<void> {
-        const client = await SshClient.open(profile, { password })
+        const client = await SshClient.open(profile, { password }, this.#verifier)
         let output = ''
         try {
             await new Promise<void>((resolve, reject) => {

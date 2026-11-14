@@ -18,6 +18,8 @@ export interface HostProfile {
     /** Clave privada guardada para este servidor; vacía si aún no hay ninguna. */
     privateKeyPath: string
     usePty: boolean
+    /** Huella de la clave del servidor vista en la primera conexión; vacía si aún no se ha conectado nunca. */
+    hostKey?: string
 }
 
 interface HostCacheFile {
@@ -59,6 +61,16 @@ export class HostCache {
             return
         }
         cached.privateKeyPath = privateKeyPath
+        this.#save()
+    }
+
+    /** Guarda la huella de la clave del servidor, que se exigirá en las conexiones siguientes. */
+    updateHostKey(profile: Pick<HostProfile, 'host' | 'port' | 'username'>, hostKey: string): void {
+        const cached = this.#load().get(HostCache.label(profile))
+        if (!cached) {
+            return
+        }
+        cached.hostKey = hostKey
         this.#save()
     }
 

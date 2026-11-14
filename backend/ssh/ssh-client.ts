@@ -12,6 +12,7 @@ import { Client, type ClientChannel, type ConnectConfig, type SFTPWrapper } from
 import type { HostAuth } from '../host-auth.ts'
 import { HostCache, type HostProfile } from '../host-cache.ts'
 import { ErrorMessage } from '../lib/error-message.ts'
+import { HostKeyMismatchError, type HostKeyVerifier } from './host-key-verifier.ts'
 import { RunningTask } from './running-task.ts'
 import { ShellCommand, type ExecResult } from './shell-command.ts'
 import type { SshKeyInstaller } from './ssh-key-installer.ts'
@@ -51,6 +52,7 @@ export class SshClient extends EventEmitter<SshClientEvents> {
     readonly #profile: HostProfile
     readonly #hostAuth: HostAuth
     readonly #keyInstaller: SshKeyInstaller
+    readonly #verifier: HostKeyVerifier
     readonly #task = new RunningTask()
     #client: Client | null = null
     #shell: ClientChannel | null = null
@@ -67,26 +69,35 @@ export class SshClient extends EventEmitter<SshClientEvents> {
     readonly #stdoutDecoder = new StringDecoder('utf8')
     readonly #stderrDecoder = new StringDecoder('utf8')
 
-    constructor(sessionId: string, profile: HostProfile, hostAuth: HostAuth, keyInstaller: SshKeyInstaller) {
+    constructor(sessionId: string, profile: HostProfile, hostAuth: HostAuth, keyInstaller: SshKeyInstaller, verifier: HostKeyVerifier) {
         super()
         this.#sessionId = sessionId
         this.#profile = profile
         this.#hostAuth = hostAuth
         this.#keyInstaller = keyInstaller
+        this.#verifier = verifier
     }
 
-    /** Abre una conexión SSH con la autenticación indicada. */
-    static open(profile: HostProfile, auth: Partial<ConnectConfig>): Promise<Client> {
+    /**
+     * Abre una conexión SSH con la autenticación indicada. La clave del servidor se comprueba antes
+     * de autenticarse, así que ninguna credencial llega a un servidor que no sea el esperado.
+     */
+    static open(profile: HostProfile, auth: Partial<ConnectConfig>, verifier: HostKeyVerifier): Promise<Client> {
         return new Promise((resolve, reject) => {
+            let mismatch: HostKeyMismatchError | null = null
             const client = new Client()
             client
                 .on('ready', () => resolve(client))
-                .on('error', reject)
+                .on('error', (err) => reject(mismatch ?? err))
                 .connect({
                     host: profile.host,
                     port: profile.port,
                     username: profile.username,
                     readyTimeout: 15_000,
+                    hostVerifier: (key: Buffer) => {
+                        mismatch = verifier.check(profile, key)
+                        return mismatch === null
+                    },
                     ...auth,
                 })
         })
@@ -270,10 +281,14 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         try {
             const key = readFileSync(SshClient.#expandHome(keyPath))
             keyFileExists = true
-            this.#client = await SshClient.open(this.#profile, { privateKey: key })
+            this.#client = await SshClient.open(this.#profile, { privateKey: key }, this.#verifier)
             this.#authMethod = 'key'
             return ''
         } catch (err) {
+            // Un servidor que no es el esperado no merece que se le pida la contraseña.
+            if (err instanceof HostKeyMismatchError) {
+                throw err
+            }
             this.#client = null
             // Distingue «no había clave» de «el servidor la rechazó»: la IA y la persona necesitan saberlo.
             this.#keyFoundButRejected = keyFileExists
@@ -295,7 +310,7 @@ export class SshClient extends EventEmitter<SshClientEvents> {
         }
         this.#throwIfEnded()
 
-        this.#client = await SshClient.open(this.#profile, { password: outcome.password })
+        this.#client = await SshClient.open(this.#profile, { password: outcome.password }, this.#verifier)
         this.#authMethod = 'password'
         if (!outcome.saveKey) {
             return

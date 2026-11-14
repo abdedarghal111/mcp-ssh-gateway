@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events'
 import type { HostAuth } from '../host-auth.ts'
 import type { HostProfile } from '../host-cache.ts'
 import type { SessionManager } from '../session-manager.ts'
+import type { HostKeyVerifier } from './host-key-verifier.ts'
 import { SshClient } from './ssh-client.ts'
 import type { SshKeyInstaller } from './ssh-key-installer.ts'
 
@@ -23,13 +24,15 @@ export class SshClientRegistry extends EventEmitter<SshClientRegistryEvents> {
     readonly #sessions: SessionManager
     readonly #hostAuth: HostAuth
     readonly #keyInstaller: SshKeyInstaller
+    readonly #verifier: HostKeyVerifier
     readonly #bySession = new Map<string, SshClient>()
 
-    constructor(sessions: SessionManager, hostAuth: HostAuth, keyInstaller: SshKeyInstaller) {
+    constructor(sessions: SessionManager, hostAuth: HostAuth, keyInstaller: SshKeyInstaller, verifier: HostKeyVerifier) {
         super()
         this.#sessions = sessions
         this.#hostAuth = hostAuth
         this.#keyInstaller = keyInstaller
+        this.#verifier = verifier
         // Una sesión cerrada (por la IA, la persona o la caducidad) no deja su conexión viva.
         sessions.on('session:closed', (session) => this.#remove(session.id))
     }
@@ -53,7 +56,7 @@ export class SshClientRegistry extends EventEmitter<SshClientRegistryEvents> {
             // El WebSocket se suscribió al crearla; ya no emitirá nada útil.
             existing.removeAllListeners()
         }
-        const client = new SshClient(sessionId, profile, this.#hostAuth, this.#keyInstaller)
+        const client = new SshClient(sessionId, profile, this.#hostAuth, this.#keyInstaller, this.#verifier)
         this.#bySession.set(sessionId, client)
         this.emit('created', client)
         return client
