@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Express, Request, Response } from 'express'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
 import type { McpServerFactory } from '../mcp/mcp-server-factory.ts'
 
 /** Monta `/mcp` y guarda el transporte de cada sesión MCP abierta. */
@@ -18,7 +19,16 @@ export class McpHttpTransport {
 
     mount(app: Express): void {
         app.post('/mcp', async (req, res) => {
-            const transport = this.#find(req) ?? (await this.#open())
+            let transport = this.#find(req)
+            if (!transport) {
+                // Solo `initialize` abre sesión; cualquier otra petición sin sesión válida (p. ej. con el id de
+                // antes de reiniciar) crearía un servidor que nadie guarda ni cierra.
+                if (!isInitializeRequest(req.body)) {
+                    res.status(400).json({ error: 'Sesión MCP no encontrada: inicializa de nuevo' })
+                    return
+                }
+                transport = await this.#open()
+            }
             await transport.handleRequest(req, res, req.body)
         })
         app.get('/mcp', (req, res) => this.#forward(req, res))
