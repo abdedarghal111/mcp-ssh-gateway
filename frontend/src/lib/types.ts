@@ -45,6 +45,8 @@ export interface PendingItem {
     requestedAt: number
     /** Solo refleja la decisión humana; lo ejecutado está en `outcome`. */
     status: 'pending' | 'approved' | 'denied' | 'expired'
+    /** Por qué lo denegó el operador, si lo escribió; la IA lo recibe. */
+    denyReason?: string
     outcome?: Outcome
 }
 

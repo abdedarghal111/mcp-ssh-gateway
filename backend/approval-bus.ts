@@ -48,6 +48,8 @@ export interface PendingItem {
     risk: RiskLevel
     requestedAt: number
     status: PendingStatus
+    /** Por qué lo denegó el operador, si lo escribió: la IA lo recibe para corregir lo que pide. */
+    denyReason?: string
     /** Resultado real tras aprobarse; sin él, el panel solo vería «aprobado». */
     outcome?: Outcome
 }
@@ -74,6 +76,9 @@ interface Waiter {
  * se suscriba sin acoplarse a esta clase.
  */
 export class ApprovalBus extends EventEmitter<ApprovalEvents> {
+    /** Tope del motivo de una denegación: es una nota para la IA, no un documento. */
+    static readonly #MAX_REASON_LENGTH = 1000
+
     readonly #approvalTimeoutMs: number
     readonly #items = new Map<string, PendingItem>()
     readonly #waiters = new Map<string, Waiter>()
@@ -109,13 +114,20 @@ export class ApprovalBus extends EventEmitter<ApprovalEvents> {
         })
     }
 
-    /** Aprueba o deniega un pendiente y desbloquea a quien lo esperaba. Devuelve `undefined` si no está pendiente. */
-    resolve(id: string, status: 'approved' | 'denied'): PendingItem | undefined {
+    /**
+     * Aprueba o deniega un pendiente y desbloquea a quien lo esperaba. Devuelve `undefined` si no está pendiente.
+     * @param reason Motivo opcional de una denegación; se ignora si está vacío o si se aprueba.
+     */
+    resolve(id: string, status: 'approved' | 'denied', reason?: string): PendingItem | undefined {
         const item = this.#items.get(id)
         if (!item || item.status !== 'pending') {
             return undefined
         }
         item.status = status
+        const trimmed = reason?.trim().slice(0, ApprovalBus.#MAX_REASON_LENGTH)
+        if (status === 'denied' && trimmed) {
+            item.denyReason = trimmed
+        }
         this.emit('pending:resolved', item)
 
         const waiter = this.#waiters.get(id)
@@ -125,6 +137,15 @@ export class ApprovalBus extends EventEmitter<ApprovalEvents> {
             waiter.resolve(status)
         }
         return item
+    }
+
+    /**
+     * Frase con el motivo de la denegación, lista para añadirla al mensaje que recibe la IA.
+     * @returns Cadena vacía si el operador no escribió ningún motivo.
+     */
+    denyReasonNote(id: string): string {
+        const reason = this.#items.get(id)?.denyReason
+        return reason ? ` Motivo del operador: «${reason}»` : ''
     }
 
     /**

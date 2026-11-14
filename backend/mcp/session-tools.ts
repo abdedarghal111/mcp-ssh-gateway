@@ -26,10 +26,11 @@ export class SessionTools extends ToolGroup {
                 const decision = await humanApproval.waitFor(item.id, extra, `acceso a sesión (${reason})`)
 
                 if (decision !== 'approved') {
-                    audit.record({ actionType: 'request_access', detail: reason, approved: false, result: decision })
+                    const reasonNote = approvals.denyReasonNote(item.id)
+                    audit.record({ actionType: 'request_access', detail: reason, approved: false, result: decision + reasonNote })
                     return ToolGroup.error(
                         decision === 'denied'
-                            ? 'El operador humano denegó el acceso a la sesión.'
+                            ? `El operador humano denegó el acceso a la sesión.${reasonNote}`
                             : 'Nadie respondió la solicitud de acceso a tiempo (expiró).',
                     )
                 }

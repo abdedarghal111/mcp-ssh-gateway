@@ -90,3 +90,22 @@ test('denyAllOf deniega solo lo pendiente de esa sesión y desbloquea a quien es
     assert.equal(bus.get(done.id)?.status, 'approved')
     assert.equal(bus.get(theirs.id)?.status, 'pending')
 })
+
+test('resolve guarda el motivo de una denegación, recortado, y denyReasonNote lo prepara para la IA', () => {
+    const bus = newBus()
+    const item = bus.create({ type: 'run_command', tool: 'run_command', detail: 'rm -rf /tmp/x', risk: 'medium' })
+    bus.resolve(item.id, 'denied', '  usa la carpeta del proyecto  ')
+    assert.equal(bus.get(item.id)?.denyReason, 'usa la carpeta del proyecto')
+    assert.equal(bus.denyReasonNote(item.id), ' Motivo del operador: «usa la carpeta del proyecto»')
+})
+
+test('resolve ignora un motivo vacío o el de una aprobación', () => {
+    const bus = newBus()
+    const denied = bus.create({ type: 'run_command', tool: 'run_command', detail: 'ls', risk: 'low' })
+    const approved = bus.create({ type: 'run_command', tool: 'run_command', detail: 'pwd', risk: 'low' })
+    bus.resolve(denied.id, 'denied', '   ')
+    bus.resolve(approved.id, 'approved', 'no debería guardarse')
+    assert.equal(bus.get(denied.id)?.denyReason, undefined)
+    assert.equal(bus.get(approved.id)?.denyReason, undefined)
+    assert.equal(bus.denyReasonNote(denied.id), '')
+})

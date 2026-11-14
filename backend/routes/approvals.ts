@@ -30,8 +30,10 @@ export class ApprovalRoutes {
             this.#respond(res, this.#approvals.resolve(req.params.id, 'approved'))
         })
 
+        // El motivo es opcional y va a la IA junto con la denegación.
         router.post('/api/pending/:id/deny', (req, res) => {
-            this.#respond(res, this.#approvals.resolve(req.params.id, 'denied'))
+            const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined
+            this.#respond(res, this.#approvals.resolve(req.params.id, 'denied', reason))
         })
 
         // Además de aprobar esta vez, recuerda el comando exacto para la sesión mientras siga abierta.

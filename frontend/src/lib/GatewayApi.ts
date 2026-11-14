@@ -14,6 +14,11 @@ export class GatewayApi {
         return GatewayApi.#post(`/api/pending/${id}/${decision}`, 'No se pudo resolver el pendiente')
     }
 
+    /** Deniega un pendiente con un motivo opcional, que el backend hace llegar a la IA. */
+    static denyPending(id: string, reason: string): Promise<void> {
+        return GatewayApi.#post(`/api/pending/${id}/deny`, 'No se pudo denegar el pendiente', { reason })
+    }
+
     /** Corta una ejecución en curso (envía Ctrl+C al servidor). */
     static cancelPending(id: string): Promise<void> {
         return GatewayApi.#post(`/api/pending/${id}/cancel`, 'No se pudo cancelar')

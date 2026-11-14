@@ -107,10 +107,11 @@ export class FileTools extends ToolGroup {
                 })
                 const decision = await humanApproval.waitFor(item.id, extra, `edición de archivo (${staged.path})`)
                 if (decision !== 'approved') {
-                    audit.record({ actionType: 'apply_file_edit', detail: staged.path, sessionToken: token, riskLevel: risk, approved: false, result: decision })
+                    const reasonNote = approvals.denyReasonNote(item.id)
+                    audit.record({ actionType: 'apply_file_edit', detail: staged.path, sessionToken: token, riskLevel: risk, approved: false, result: decision + reasonNote })
                     return ToolGroup.error(
                         decision === 'denied'
-                            ? `El operador denegó la edición de: ${staged.path}`
+                            ? `El operador denegó la edición de: ${staged.path}.${reasonNote}`
                             : `Nadie respondió a tiempo la aprobación de: ${staged.path}`,
                     )
                 }

@@ -40,10 +40,11 @@ export class CommandTools extends ToolGroup {
 
                 const approval = await this.#approve(session, command, risk, extra)
                 if ('decision' in approval) {
-                    audit.record({ actionType: 'run_command', detail: command, sessionToken: token, riskLevel: risk, approved: false, result: approval.decision })
+                    const reasonNote = approvals.denyReasonNote(approval.itemId)
+                    audit.record({ actionType: 'run_command', detail: command, sessionToken: token, riskLevel: risk, approved: false, result: approval.decision + reasonNote })
                     return ToolGroup.error(
                         approval.decision === 'denied'
-                            ? `El operador denegó el comando: ${command}`
+                            ? `El operador denegó el comando: ${command}.${reasonNote}`
                             : `Nadie respondió a tiempo la aprobación del comando: ${command}`,
                     )
                 }
@@ -70,7 +71,12 @@ export class CommandTools extends ToolGroup {
      * aprueba solo pero sigue apareciendo en el panel.
      * @returns La fila del panel si se aprueba, o la decisión si no.
      */
-    async #approve(session: Session, command: string, risk: RiskLevel, extra: ToolExtra): Promise<{ itemId: string } | { decision: 'denied' | 'expired' }> {
+    async #approve(
+        session: Session,
+        command: string,
+        risk: RiskLevel,
+        extra: ToolExtra,
+    ): Promise<{ itemId: string } | { itemId: string; decision: 'denied' | 'expired' }> {
         const { approvals, humanApproval, sessions } = this.deps
         const input = { type: 'run_command' as const, sessionId: session.id, tool: 'run_command', host: session.host, detail: command, risk }
 
@@ -81,7 +87,7 @@ export class CommandTools extends ToolGroup {
         const item = approvals.create(input)
         const decision = await humanApproval.waitFor(item.id, extra, `comando (${command})`)
         if (decision !== 'approved') {
-            return { decision }
+            return { itemId: item.id, decision }
         }
         return { itemId: item.id }
     }

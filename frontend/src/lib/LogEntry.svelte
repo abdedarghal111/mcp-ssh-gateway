@@ -60,7 +60,8 @@
     /** Cómo acabó, con su color, o `null` si fue bien y no hay nada que añadir. */
     function statusNote(item: PendingItem): { text: string; tone: 'dim' | 'warn' | 'danger' } | null {
         if (item.status === 'denied') {
-            return { text: item.type === 'ssh_connect' ? 'cancelada' : 'denegado', tone: 'danger' }
+            const text = item.type === 'ssh_connect' ? 'cancelada' : 'denegado'
+            return { text: item.denyReason ? `${text}: «${item.denyReason}»` : text, tone: 'danger' }
         }
         if (item.status === 'expired') {
             return { text: 'expiró sin respuesta', tone: 'warn' }
@@ -128,6 +129,14 @@
     let outcomeText = $derived(item.outcome?.error ?? item.outcome?.output ?? '')
     let showOutcome = $derived(!!outcomeText && (!!item.outcome?.error || !WITHOUT_OUTPUT.includes(item.type)))
 
+    let denyReason = $state('')
+
+    /** Deniega con el motivo escrito, que puede ir vacío. */
+    function submitDeny(event: SubmitEvent): void {
+        event.preventDefault()
+        store.deny(item.id, denyReason)
+    }
+
     /** Cancela el comando en curso tras confirmarlo, porque envía Ctrl+C al servidor. */
     function cancel(): void {
         if (confirm('¿Cancelar este comando? Se envía Ctrl+C al servidor.')) {
@@ -177,15 +186,28 @@
     {#if isPending && item.type === 'ssh_connect'}
         <SshPasswordForm {store} {item} />
     {:else if isPending}
-        <div class="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
-            <button class="btn btn-gw-accent btn-sm" onclick={() => store.resolve(item.id, 'approve')}>aprobar una vez</button>
-            {#if item.type === 'run_command'}
-                <button class="btn btn-outline-secondary btn-sm" onclick={() => store.resolve(item.id, 'approve-always')}>
-                    aprobar siempre (esta sesión)
+        <!-- El motivo está siempre a la vista: denegar sigue siendo un clic y escribirlo es opcional.
+             Enter en el campo deniega, porque el campo solo sirve para eso. -->
+        <form class="tw:mt-2 tw:flex tw:flex-col tw:gap-2" onsubmit={submitDeny}>
+            <input
+                class="form-control form-control-sm"
+                bind:value={denyReason}
+                maxlength="1000"
+                autocomplete="off"
+                placeholder="motivo para la IA si lo deniegas (opcional)"
+            />
+            <div class="tw:flex tw:flex-wrap tw:gap-2">
+                <button type="button" class="btn btn-gw-accent btn-sm" onclick={() => store.resolve(item.id, 'approve')}>
+                    aprobar una vez
                 </button>
-            {/if}
-            <button class="btn btn-outline-gw-danger btn-sm" onclick={() => store.resolve(item.id, 'deny')}>denegar</button>
-        </div>
+                {#if item.type === 'run_command'}
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick={() => store.resolve(item.id, 'approve-always')}>
+                        aprobar siempre (esta sesión)
+                    </button>
+                {/if}
+                <button type="submit" class="btn btn-outline-gw-danger btn-sm">denegar</button>
+            </div>
+        </form>
     {:else if isRunning}
         <div class="tw:mt-1 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
             <div class="tw:text-sm tw:text-gw-accent">● ejecutando<span class="gw-cursor-blink">&nbsp;</span></div>

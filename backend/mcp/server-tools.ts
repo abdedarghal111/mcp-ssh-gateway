@@ -56,10 +56,11 @@ export class ServerTools extends ToolGroup {
                 })
                 const decision = await humanApproval.waitFor(item.id, extra, `conectar a ${label}`)
                 if (decision !== 'approved') {
-                    audit.record({ actionType: 'run_command', detail: auditDetail, sessionToken: token, approved: false, result: decision })
+                    const reasonNote = approvals.denyReasonNote(item.id)
+                    audit.record({ actionType: 'run_command', detail: auditDetail, sessionToken: token, approved: false, result: decision + reasonNote })
                     return ToolGroup.error(
                         decision === 'denied'
-                            ? `El operador denegó la conexión a ${label}.`
+                            ? `El operador denegó la conexión a ${label}.${reasonNote}`
                             : `Nadie respondió a tiempo la petición de conectar a ${label}.`,
                     )
                 }

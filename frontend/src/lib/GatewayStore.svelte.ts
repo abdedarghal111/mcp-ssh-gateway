@@ -85,6 +85,11 @@ export class GatewayStore {
         return this.#run(() => GatewayApi.resolvePending(id, decision), 'Error desconocido al resolver el pendiente')
     }
 
+    /** Deniega un pendiente explicando por qué; el motivo puede ir vacío. */
+    deny(id: string, reason: string): Promise<void> {
+        return this.#run(() => GatewayApi.denyPending(id, reason), 'Error desconocido al denegar el pendiente')
+    }
+
     /** Corta una ejecución en curso; no hay tiempo límite automático, así que se hace a mano. */
     cancel(id: string): Promise<void> {
         return this.#run(() => GatewayApi.cancelPending(id), 'Error desconocido al cancelar')
