@@ -138,9 +138,12 @@ describe('ServerConnection contra un servidor SSH real', { skip: docker ? false 
         const fixture = new Fixture(server, 'password')
         const client = await fixture.connected()
         try {
-            await client.runCommand('echo ñandú-1')
-            await client.runCommand('echo ñandú-2')
+            const first = await client.runCommand('echo ñandú-1')
+            const failed = await client.runCommand('echo ñandú-2; false')
+            assert.equal(first.output.trim(), 'ñandú-1')
+            assert.equal(failed.exitCode, 1)
             assert.match(client.history, /ñandú-1[\s\S]*ñandú-2/)
+            assert.doesNotMatch(client.history, /MCP_DONE/, 'bash usa las marcas invisibles, no los marcadores visibles')
         } finally {
             client.disconnect()
         }

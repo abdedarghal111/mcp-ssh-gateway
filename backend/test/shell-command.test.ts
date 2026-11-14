@@ -1,8 +1,8 @@
 /**
  * @file Tests de `ShellCommand`: separar la salida real del marcador y decidir cuándo subir un script.
  *
- * Los búferes imitan la forma real: el eco de la línea tecleada, el marcador de inicio que imprime
- * `echo`, la salida del comando y el marcador de fin con su código de salida.
+ * Los búferes imitan la forma real: el eco de la línea tecleada, la marca o el marcador de inicio, la
+ * salida del comando y la marca o el marcador de fin con su código de salida.
  */
 
 import { test } from 'node:test'
@@ -83,6 +83,42 @@ test('los restos de un comando cancelado antes no se cuelan en la salida', () =>
     const leftovers = '^C\r\nuser@host:~$ \r\n'
     const result = ShellCommand.parseMarkerOutput(leftovers + screen('echo hola', marker, 'hola\r\n', 0), marker)
     assert.equal(result?.output.trim(), 'hola')
+})
+
+/** Marca invisible propia, tal como la emite bash: `ESC ] 5379 ; nonce ; contenido BEL`. */
+function mark(nonce: string, content: string): string {
+    return `${ESC}]5379;${nonce};${content}${String.fromCharCode(7)}`
+}
+
+test('setupLine es una línea válida para bash que instala PS0 y PROMPT_COMMAND con el nonce', () => {
+    const line = ShellCommand.setupLine('abc123')
+    assert.doesNotMatch(line, /\n/)
+    assert.match(line, /PS0='\\e\]5379;abc123;s\\a'/)
+    assert.match(line, /PROMPT_COMMAND="printf '\\033\]5379;abc123;e;%s\\007' \\\$\?/)
+    assert.equal(ShellCommand.needsScript(line), false, 'bash debe poder leerla entera')
+})
+
+test('parseSetup distingue las marcas instaladas del shell que no las admite', () => {
+    assert.equal(ShellCommand.parseSetup('export PAGER=cat; case ...\r\n', 'n1'), null, 'el eco de la línea no basta')
+    assert.equal(ShellCommand.parseSetup(`export ...\r\n${mark('n1', 'e;0')}user@host:~$ `, 'n1'), 'hooks')
+    assert.equal(ShellCommand.parseSetup(`export ...\r\n${mark('n1', 'old')}$ `, 'n1'), 'markers')
+    assert.equal(ShellCommand.parseSetup(mark('otro', 'e;0'), 'n1'), null, 'solo cuenta el nonce propio')
+})
+
+test('parseHookOutput separa la salida entre las marcas y extrae el código de salida', () => {
+    const buffer = `ls -la\r\n${mark('n1', 's')}total 32\r\n${ESC}[01;34mcarpeta${ESC}[0m\r\n${mark('n1', 'e;2')}user@host:~$ `
+    const result = ShellCommand.parseHookOutput(buffer, 'n1')
+    assert.ok(result)
+    assert.equal(result.exitCode, 2)
+    assert.equal(result.output, 'total 32\r\ncarpeta\r\n')
+})
+
+test('parseHookOutput espera la marca de fin que llega después de la de inicio', () => {
+    assert.equal(ShellCommand.parseHookOutput(`ls\r\n${mark('n1', 's')}total 32\r\n`, 'n1'), null)
+    assert.equal(ShellCommand.parseHookOutput(`${mark('n1', 'e;130')}^C\r\n$ ls\r\n`, 'n1'), null, 'el fin de un comando cancelado antes no cuenta')
+    const partial = `${mark('n1', 's')}hola\r\n${mark('n1', 'e;0')}`
+    assert.equal(ShellCommand.parseHookOutput(partial.slice(0, -3), 'n1'), null, 'marca de fin partida entre trozos')
+    assert.equal(ShellCommand.parseHookOutput(partial, 'n1')?.output, 'hola\r\n')
 })
 
 test('needsScript: los comandos normales de una línea se teclean tal cual', () => {
