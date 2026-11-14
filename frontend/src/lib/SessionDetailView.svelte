@@ -8,6 +8,7 @@
     import LogEntry from './LogEntry.svelte'
     import SessionSummary from './SessionSummary.svelte'
     import { SessionState } from './SessionState.ts'
+    import { PendingState } from './PendingState.ts'
     import type { GatewayStore } from './GatewayStore.svelte.ts'
     import type { Session } from './types.ts'
 
@@ -53,8 +54,11 @@
             <span class="tw:text-sm tw:text-gw-text-dim">{history.length} acciones</span>
         </div>
         <div class="gw-log" bind:this={log}>
+            <!-- Cada acción ya decidida es una tarjeta propia; si acabó mal, con el borde en rojo. -->
             {#each history as item (item.id)}
-                <LogEntry {store} {item} />
+                <div class={['gw-panel tw:p-3', PendingState.isFailure(item) && 'tw:border-gw-danger']}>
+                    <LogEntry {store} {item} />
+                </div>
             {:else}
                 <p class="tw:mb-0 tw:text-sm tw:text-gw-text-dim">(sin actividad todavía en esta sesión)</p>
             {/each}

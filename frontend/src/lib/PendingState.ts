@@ -34,6 +34,12 @@ export class PendingState {
         return !item.outcome || item.outcome.final === false
     }
 
+    /** Indica si el pendiente acabó mal: denegado, bloqueado, con error o con un código de salida distinto de 0. */
+    static isFailure(item: PendingItem): boolean {
+        const outcome = item.outcome
+        return item.status === 'denied' || !!outcome?.error || (outcome?.final !== false && !!outcome?.exitCode)
+    }
+
     /** Indica si el pendiente está en marcha y el operador lo puede cancelar. */
     static isCancellable(item: PendingItem): boolean {
         return PendingState.isRunning(item) && PendingState.#CANCELLABLE.includes(item.type)

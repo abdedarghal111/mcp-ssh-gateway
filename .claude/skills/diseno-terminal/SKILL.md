@@ -33,7 +33,11 @@ Siempre con las variables, nunca con valores sueltos:
 - Insignias: `SessionStatusBadge` (`badge-status-*`) para el estado de la sesión y `RiskBadge` (`badge-risk-*`) para el riesgo.
 - Estados con símbolo y texto: `●` ejecutando, `◐` esperando, `◇` conectado sin nada, `○` sin nada o cerrada.
 - `gw-host-tag` para el servidor (`@host`) y el nombre real del tool (`run_command()`).
-- Registro (`gw-log`): cada entrada empieza con el prompt `$` (`gw-log-prompt`), la salida va con raya a la izquierda (`gw-log-output`), los errores en rojo (`gw-log-error`) y las notas apagadas en cursiva (`gw-log-note`).
+- Registro (`gw-log`): cada entrada es una tarjeta `gw-panel` propia, con borde rojo si acabó mal (denegada, bloqueada, con error o con exit distinto de 0). Sin repetir lo que ya se sabe (el servidor de la cabecera, «aprobado», etiquetas de sección):
+  - Primera fila: un verbo en `gw-log-prompt` y sobre qué actúa (`$ comando`, `leer /ruta`, `editar /ruta`, `conectar a usuario@host`…), el riesgo y la hora.
+  - Debajo, solo si aporta: cómo acabó cuando no es lo normal («denegado», «expiró sin respuesta», «bloqueado por política: no se ejecutó») o una nota corta del resultado («conectado», «conexión cerrada»).
+  - El resultado real y el diff de lo ya decidido van plegados en un `<details>` («salida (exit N)», «contenido», «diff»); al desplegarlos, en su caja con borde y fondo de terminal (`gw-log-output`), con los errores en rojo (`gw-log-error`).
+  - Lo que espera aprobación usa la misma tarjeta, con el diff a la vista y los botones debajo.
 - Diffs con `gw-diff-add`, `gw-diff-del` y `gw-diff-ctx`.
 - `gw-cursor-blink` para lo que sigue en marcha.
 - La terminal en vivo (`LiveTerminal.svelte`) usa xterm con los colores del tema.
@@ -48,7 +52,7 @@ Siempre con las variables, nunca con valores sueltos:
 - Legibilidad primero: contraste alto y todo visible de un vistazo, con el contenido centrado y un ancho máximo de 980 px; la vista de una sesión llega a 1600 px porque pone el historial y la terminal lado a lado.
 - Colores planos; el único brillo es el resplandor verde del acento.
 - Textos cortos, en minúscula y en el tono de una consola («aprobar una vez», «expiró sin respuesta»), en español de España.
-- Junto a cada etiqueta amable va siempre lo que pasa de verdad por debajo: el nombre real del tool, el comando exacto, el diff y el resultado real con su código de salida.
+- Junto a cada etiqueta amable va siempre lo que pasa de verdad por debajo: el nombre real del tool (al pasar el ratón), el comando exacto, el diff y el resultado real con su código de salida.
 - Lo que escribe la IA se muestra como lo que es, sin verificar, y nunca se interpreta como marcado.
 - Los secretos no se muestran nunca. Los campos de contraseña van con `type="password"`, `autocomplete="off"` y una nota que recuerda que la IA no la ve.
 - Las acciones que cortan algo en marcha piden confirmación y quedan lejos del sitio donde estaba «aprobar», para que un doble clic no las active.
