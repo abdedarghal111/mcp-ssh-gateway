@@ -31,7 +31,9 @@ export class CommandTools extends ToolGroup {
                 const risk = RiskClassifier.classifyCommand(command)
 
                 if (risk === 'blocked') {
-                    approvals.createApproved({ type: 'run_command', sessionId: session.id, tool: 'run_command', host: session.host, detail: command, risk })
+                    const blocked = approvals.createApproved({ type: 'run_command', sessionId: session.id, tool: 'run_command', host: session.host, detail: command, risk })
+                    // Con su resultado final, el panel no lo muestra como «ejecutando».
+                    approvals.attachOutcome(blocked.id, { error: 'Bloqueado por política de seguridad: no se ha ejecutado.' })
                     audit.record({ actionType: 'run_command', detail: command, sessionToken: token, riskLevel: risk, approved: false, result: 'bloqueado por política' })
                     return ToolGroup.error(`Comando bloqueado por política de seguridad, no se ejecuta bajo ninguna circunstancia: ${command}`)
                 }
