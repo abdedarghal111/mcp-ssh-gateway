@@ -4,6 +4,8 @@
 
 /** Valores que se pueden ajustar; los que falten toman el valor por defecto. */
 export interface ConfigOptions {
+    /** Interfaz en la que escucha; por defecto solo la propia máquina. */
+    host: string
     port: number
     sessionTimeoutMs: number
     sessionMaxCalls: number
@@ -15,6 +17,7 @@ export interface ConfigOptions {
 /** Configuración inmutable del gateway. */
 export class Config implements ConfigOptions {
     static readonly DEFAULTS: ConfigOptions = {
+        host: '127.0.0.1',
         port: 4000,
         sessionTimeoutMs: 30 * 60_000,
         sessionMaxCalls: 50,
@@ -23,6 +26,7 @@ export class Config implements ConfigOptions {
         auditDbPath: './audit.db',
     }
 
+    readonly host: string
     readonly port: number
     readonly sessionTimeoutMs: number
     readonly sessionMaxCalls: number
@@ -32,6 +36,7 @@ export class Config implements ConfigOptions {
 
     constructor(options: Partial<ConfigOptions> = {}) {
         const defaults = Config.DEFAULTS
+        this.host = options.host ?? defaults.host
         this.port = options.port ?? defaults.port
         this.sessionTimeoutMs = options.sessionTimeoutMs ?? defaults.sessionTimeoutMs
         this.sessionMaxCalls = options.sessionMaxCalls ?? defaults.sessionMaxCalls
@@ -46,6 +51,7 @@ export class Config implements ConfigOptions {
      */
     static fromEnv(env: NodeJS.ProcessEnv = process.env): Config {
         return new Config({
+            host: env.HOST || undefined,
             port: Config.#positive(env.PORT),
             sessionTimeoutMs: Config.#positive(env.SESSION_TIMEOUT_MS),
             sessionMaxCalls: Config.#positive(env.SESSION_MAX_CALLS),

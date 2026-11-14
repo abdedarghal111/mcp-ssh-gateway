@@ -13,6 +13,7 @@ import { DiffEngine } from './diff-engine.ts'
 import { HostAuth } from './host-auth.ts'
 import { HostCache } from './host-cache.ts'
 import { FrontendStatic } from './lib/frontend-static.ts'
+import { OriginGuard } from './lib/origin-guard.ts'
 import { HumanApproval } from './mcp/human-approval.ts'
 import { McpServerFactory } from './mcp/mcp-server-factory.ts'
 import { ApprovalRoutes } from './routes/approvals.ts'
@@ -36,6 +37,7 @@ const hostCache = new HostCache(path.join(dataDir, 'hosts-cache.json'))
 const hostAuth = new HostAuth(approvals, config.approvalTimeoutMs)
 const keyInstaller = new SshKeyInstaller(approvals, hostCache, path.join(dataDir, 'generated_keys'))
 const sshClients = new SshClientRegistry(sessions, hostAuth, keyInstaller)
+const originGuard = new OriginGuard(config.host)
 const mcpFactory = new McpServerFactory({
     config,
     approvals,
@@ -50,7 +52,8 @@ const mcpFactory = new McpServerFactory({
 try {
     await new StdioTransport(mcpFactory).start()
 
-    const app = createMcpExpressApp()
+    const app = createMcpExpressApp({ host: config.host })
+    app.use(originGuard.middleware())
     app.use(express.json())
     app.get('/health', (_req, res) => {
         res.json({ status: 'ok', service: 'mcp-gateway' })
@@ -61,10 +64,10 @@ try {
     new McpHttpTransport(mcpFactory).mount(app)
     FrontendStatic.mount(app, path.join(rootDir, 'frontend', 'dist'))
 
-    const httpServer = app.listen(config.port, () => {
-        console.error(`mcp-gateway: backend escuchando en http://localhost:${config.port}`)
+    const httpServer = app.listen(config.port, config.host, () => {
+        console.error(`mcp-gateway: backend escuchando en http://${config.host}:${config.port}`)
     })
-    new WsServer(approvals, sessions, sshClients).attach(httpServer)
+    new WsServer(approvals, sessions, sshClients, originGuard).attach(httpServer)
 } catch (err) {
     console.error('mcp-gateway: error fatal al iniciar', err)
     process.exit(1)

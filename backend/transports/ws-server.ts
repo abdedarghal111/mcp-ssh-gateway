@@ -2,9 +2,10 @@
  * @file Canal en tiempo real con el panel: cada evento llega al momento, sin sondeos.
  */
 
-import type { Server as HttpServer } from 'node:http'
+import type { IncomingMessage, Server as HttpServer } from 'node:http'
 import { WebSocketServer, WebSocket, type RawData } from 'ws'
 import type { ApprovalBus } from '../approval-bus.ts'
+import type { OriginGuard } from '../lib/origin-guard.ts'
 import { SessionManager } from '../session-manager.ts'
 import type { SshClient } from '../ssh/ssh-client.ts'
 import type { SshClientRegistry } from '../ssh/ssh-client-registry.ts'
@@ -26,17 +27,24 @@ export class WsServer {
     readonly #approvals: ApprovalBus
     readonly #sessions: SessionManager
     readonly #sshClients: SshClientRegistry
+    readonly #originGuard: OriginGuard
     #wss: WebSocketServer | null = null
 
-    constructor(approvals: ApprovalBus, sessions: SessionManager, sshClients: SshClientRegistry) {
+    constructor(approvals: ApprovalBus, sessions: SessionManager, sshClients: SshClientRegistry, originGuard: OriginGuard) {
         this.#approvals = approvals
         this.#sessions = sessions
         this.#sshClients = sshClients
+        this.#originGuard = originGuard
     }
 
     /** Escucha en `/ws` del servidor HTTP y se suscribe a todos los eventos. */
     attach(httpServer: HttpServer): void {
-        this.#wss = new WebSocketServer({ server: httpServer, path: '/ws' })
+        // El upgrade a WebSocket no pasa por los middlewares de Express: el origen se comprueba aquí.
+        this.#wss = new WebSocketServer({
+            server: httpServer,
+            path: '/ws',
+            verifyClient: (info: { req: IncomingMessage }) => this.#originGuard.allows(info.req.headers),
+        })
 
         this.#approvals.on('pending:new', (item) => this.#broadcast('pending:new', item))
         this.#approvals.on('pending:resolved', (item) => this.#broadcast('pending:resolved', item))
