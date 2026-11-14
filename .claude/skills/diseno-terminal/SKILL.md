@@ -45,7 +45,7 @@ Siempre con las variables, nunca con valores sueltos:
 ## Reglas
 
 - Siempre oscuro: un solo mundo visual, que no sigue la preferencia del sistema.
-- Legibilidad primero: contraste alto y todo visible de un vistazo, con el contenido centrado y un ancho máximo de 980 px.
+- Legibilidad primero: contraste alto y todo visible de un vistazo, con el contenido centrado y un ancho máximo de 980 px; la vista de una sesión llega a 1600 px porque pone el historial y la terminal lado a lado.
 - Colores planos; el único brillo es el resplandor verde del acento.
 - Textos cortos, en minúscula y en el tono de una consola («aprobar una vez», «expiró sin respuesta»), en español de España.
 - Junto a cada etiqueta amable va siempre lo que pasa de verdad por debajo: el nombre real del tool, el comando exacto, el diff y el resultado real con su código de salida.

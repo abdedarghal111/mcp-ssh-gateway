@@ -1,4 +1,7 @@
-<!-- Detalle de una sesión: su cabecera, el registro de acciones y la terminal en vivo si hay servidor conectado. -->
+<!--
+    Detalle de una sesión: su cabecera, el historial de acciones a la izquierda con lo que espera aprobación
+    debajo, aparte, y la terminal en vivo a la derecha.
+-->
 
 <script lang="ts">
     import LiveTerminal from './LiveTerminal.svelte'
@@ -11,13 +14,16 @@
     let { store, session }: { store: GatewayStore; session: Session } = $props()
 
     let items = $derived(store.itemsOf(session.id))
+    // Lo ya decidido va al historial; lo que espera tu decisión, en su propio bloque.
+    let history = $derived(items.filter((item) => item.status !== 'pending'))
+    let waiting = $derived(items.filter((item) => item.status === 'pending'))
     let isConnected = $derived(store.connectedSessionIds.has(session.id))
     let isClosed = $derived(session.status === 'closed')
     let log: HTMLDivElement | undefined = $state()
 
-    // Baja al final del registro cada vez que cambia el número de acciones.
+    // Baja al final del historial cada vez que cambia el número de acciones.
     $effect(() => {
-        const count = items.length
+        const count = history.length
         if (log && count > 0) {
             log.scrollTop = log.scrollHeight
         }
@@ -28,7 +34,7 @@
     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i> volver a sesiones
 </button>
 
-<div class="gw-panel tw:flex tw:flex-wrap tw:items-center tw:gap-4 tw:rounded-b-none tw:p-4">
+<div class="gw-panel tw:mb-4 tw:flex tw:flex-wrap tw:items-center tw:gap-4 tw:p-4">
     <SessionSummary {session} status={store.statusOf(session)} />
     <div class="tw:flex tw:gap-2">
         <button class="btn btn-outline-secondary btn-sm" disabled={!isConnected} onclick={() => store.closeServer(session.id)}>
@@ -40,25 +46,48 @@
     </div>
 </div>
 
-<div class="gw-log" bind:this={log}>
-    {#each items as item (item.id)}
-        <LogEntry {store} {item} />
-    {:else}
-        <p class="tw:mb-0 tw:text-sm tw:text-gw-text-dim">(sin actividad todavía en esta sesión)</p>
-    {/each}
-</div>
+<div class="tw:grid tw:gap-4 tw:lg:grid-cols-2">
+    <div class="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
+        <div class="tw:flex tw:items-baseline tw:justify-between">
+            <span class="gw-section-title">historial</span>
+            <span class="tw:text-sm tw:text-gw-text-dim">{history.length} acciones</span>
+        </div>
+        <div class="gw-log" bind:this={log}>
+            {#each history as item (item.id)}
+                <LogEntry {store} {item} />
+            {:else}
+                <p class="tw:mb-0 tw:text-sm tw:text-gw-text-dim">(sin actividad todavía en esta sesión)</p>
+            {/each}
+        </div>
 
-{#if isClosed}
-    <div class="gw-panel-soft tw:rounded-t-none tw:p-2 tw:text-sm tw:text-gw-text-dim">
-        [solo lectura] sesión cerrada{session.closedAt ? ` hace ${SessionState.minutesSince(session.closedAt)} min` : ''}:
-        sigue disponible mientras el gateway no se reinicie.
+        {#if waiting.length > 0}
+            <div class="tw:mt-2 tw:flex tw:items-baseline tw:justify-between">
+                <span class="gw-section-title">esperando tu aprobación</span>
+                <span class="tw:text-sm tw:text-gw-warn">◐ {waiting.length}</span>
+            </div>
+            {#each waiting as item (item.id)}
+                <div class="gw-panel-soft gw-glow tw:p-4">
+                    <LogEntry {store} {item} />
+                </div>
+            {/each}
+        {/if}
     </div>
-{:else if isConnected}
-    <div class="gw-panel tw:rounded-t-none tw:p-2">
-        <LiveTerminal {store} sessionId={session.id} />
+
+    <div class="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
+        <span class="gw-section-title">terminal</span>
+        {#if isClosed}
+            <div class="gw-panel-soft tw:p-2 tw:text-sm tw:text-gw-text-dim">
+                [solo lectura] sesión cerrada{session.closedAt ? ` hace ${SessionState.minutesSince(session.closedAt)} min` : ''}:
+                sigue disponible mientras el gateway no se reinicie.
+            </div>
+        {:else if isConnected}
+            <div class="gw-panel tw:p-2">
+                <LiveTerminal {store} sessionId={session.id} />
+            </div>
+        {:else}
+            <div class="gw-panel-soft tw:p-2 tw:text-sm tw:text-gw-text-dim">
+                todavía no se ha abierto ningún servidor en esta sesión: se abre cuando la IA llama a connect_server.
+            </div>
+        {/if}
     </div>
-{:else}
-    <div class="gw-panel-soft tw:rounded-t-none tw:p-2 tw:text-sm tw:text-gw-text-dim">
-        todavía no se ha abierto ningún servidor en esta sesión: se abre solo cuando la IA ejecuta el primer comando.
-    </div>
-{/if}
+</div>

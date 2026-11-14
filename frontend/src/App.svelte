@@ -10,7 +10,8 @@
     $effect(() => store.start())
 </script>
 
-<main class="tw:mx-auto tw:max-w-[980px] tw:px-4 tw:py-6">
+<!-- La vista de una sesión es más ancha: lleva el historial y la terminal lado a lado. -->
+<main class={['tw:mx-auto tw:px-4 tw:py-6', store.selectedSession ? 'tw:max-w-[1600px]' : 'tw:max-w-[980px]']}>
     {#if store.error}
         <div class="alert gw-alert-error tw:py-2 tw:text-sm" role="alert">! {store.error}</div>
     {/if}
