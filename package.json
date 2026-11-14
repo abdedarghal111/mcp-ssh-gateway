@@ -14,6 +14,7 @@
         "check:backend": "tsc -p backend/tsconfig.json",
         "check:frontend": "svelte-check --tsconfig frontend/tsconfig.app.json",
         "test": "node --test backend/test/**/*.test.ts",
+        "test:integration": "node --test backend/test/integration/*.integration.ts",
         "inspector": "pnpm dlx @modelcontextprotocol/inspector node backend/server.ts"
     },
     "dependencies": {
