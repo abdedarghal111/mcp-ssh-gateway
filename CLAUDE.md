@@ -16,16 +16,16 @@ Intermediario con aprobación humana entre un agente de IA (cliente MCP) y un se
   - `mcp/`: `McpServerFactory` y los tools que ve la IA, agrupados en clases que heredan de `ToolGroup` (`SessionTools`, `ServerTools`, `CommandTools`, `FileTools`), con `HumanApproval` para esperar la decisión.
   - `approval-bus.ts`: `ApprovalBus`, los pendientes, sus estados y la espera de la decisión humana.
   - `session-manager.ts`: `SessionManager`, las sesiones de acceso (`request_access`), con caducidad, inactividad y límite de llamadas.
-  - `ssh/`: `SshClient` (conexión, comandos, archivos y terminal en vivo), `SshClientRegistry`, `SshKeyInstaller`, `RunningTask`, `ShellCommand`, `SudoPrompt` y `EphemeralSecret`.
+  - `ssh/`: `SshClient` (conexión, comandos, archivos y terminal en vivo con su historial), `SshClientRegistry`, `SshKeyInstaller`, `HostKeyVerifier` (huella del servidor: se confía en la primera), `RunningTask`, `ShellCommand`, `SudoPrompt` y `EphemeralSecret`.
   - `host-auth.ts`, `host-cache.ts`: contraseñas pedidas al operador y servidores con clave guardada.
   - `risk-classifier.ts`, `diff-engine.ts`, `audit-log.ts`, `config.ts`: riesgo, ediciones, auditoría y configuración.
-  - `transports/`: stdio, MCP por HTTP y WebSocket; `routes/`: la API REST del panel; `lib/`: utilidades.
-  - `test/`: los tests de `node --test`.
+  - `transports/`: stdio, MCP por HTTP y WebSocket; `routes/`: la API REST del panel; `lib/`: utilidades, como `OriginGuard`, que rechaza las peticiones de otras webs.
+  - `test/`: los tests de `node --test`; `test/integration/`, los que van contra el servidor SSH de Docker de `test-server/`.
 - Mapa de `frontend/src/`:
   - `main.ts` carga `app.css` y monta `App.svelte`, que crea el `GatewayStore` y monta las vistas.
   - `lib/`: las vistas (`SessionsListView`, `SessionDetailView`), las piezas y las clases de apoyo (`GatewayStore`, `GatewaySocket`, `GatewayApi`, `Notifier`, `PendingState`, `SessionState` y los tipos de `types.ts`).
 - `integration/` es lo que se entrega a los clientes MCP: cómo registrar el servidor y la skill que sigue el agente al operar. No es para trabajar en este repositorio.
-- `pnpm run dev` arranca el backend y el frontend; `pnpm run check:backend` y `pnpm run check:frontend` comprueban los tipos; `pnpm test` pasa los tests.
+- `pnpm run dev` arranca el backend y el frontend; `pnpm run check:backend` y `pnpm run check:frontend` comprueban los tipos; `pnpm test` pasa los tests y `pnpm run test:integration`, los de integración (necesita Docker).
 - Interfaz en español de España.
 - La seguridad manda:
   - Ninguna acción con efecto se ejecuta sin aprobación humana, y lo bloqueado no se ejecuta nunca.
