@@ -14,6 +14,7 @@ export class GatewaySocket {
 
     #socket: WebSocket | null = null
     #closedByUs = false
+    #retryTimer: ReturnType<typeof setTimeout> | null = null
     #retryDelay = GatewaySocket.#MIN_DELAY_MS
     readonly #onMessage: (message: WsMessage) => void
     readonly #onStatusChange: (connected: boolean) => void
@@ -49,7 +50,7 @@ export class GatewaySocket {
             if (this.#closedByUs) {
                 return
             }
-            setTimeout(() => this.connect(), this.#retryDelay)
+            this.#retryTimer = setTimeout(() => this.connect(), this.#retryDelay)
             this.#retryDelay = Math.min(this.#retryDelay * 2, GatewaySocket.#MAX_DELAY_MS)
         })
         socket.addEventListener('error', () => {
@@ -67,6 +68,11 @@ export class GatewaySocket {
     /** Cierra la conexión sin volver a intentarlo. */
     disconnect(): void {
         this.#closedByUs = true
+        // Un reintento ya programado volvería a abrir la conexión después de cerrarla.
+        if (this.#retryTimer) {
+            clearTimeout(this.#retryTimer)
+            this.#retryTimer = null
+        }
         this.#socket?.close()
     }
 

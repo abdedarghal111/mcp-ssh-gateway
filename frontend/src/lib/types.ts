@@ -75,5 +75,12 @@ export interface WsMessage {
 export interface GatewaySnapshot {
     pending: PendingItem[]
     sessions: Session[]
-    connections: { sessionId: string; host: string }[]
+    connections: { sessionId: string; host: string; waitingForSudo: boolean }[]
+}
+
+/** Quien pinta la terminal de una sesión: recibe los bytes nuevos y, al abrirse, el historial. */
+export interface TerminalListener {
+    write: (chunk: string) => void
+    /** Sustituye lo que se veía por el historial que guarda el backend. */
+    replace: (history: string) => void
 }

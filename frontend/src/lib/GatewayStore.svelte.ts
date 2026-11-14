@@ -7,7 +7,7 @@ import { GatewayApi } from './GatewayApi.ts'
 import { GatewaySocket } from './GatewaySocket.ts'
 import { Notifier } from './Notifier.ts'
 import { SessionState, type DerivedStatus } from './SessionState.ts'
-import type { Decision, GatewaySnapshot, PendingItem, PendingType, Session, WsMessage } from './types.ts'
+import type { Decision, GatewaySnapshot, PendingItem, PendingType, Session, TerminalListener, WsMessage } from './types.ts'
 
 /** Texto de la notificación de escritorio para cada tipo de pendiente nuevo. */
 const NOTICE_LABEL: Record<PendingType, string> = {
@@ -34,8 +34,11 @@ export class GatewayStore {
     pending: PendingItem[] = $state([])
     error: string | null = $state(null)
     connected = $state(false)
-    selectedSessionId: string | null = $state(null)
+    /** Sale de la URL (`#id`), para seguir en la misma sesión al recargar la página. */
+    selectedSessionId: string | null = $state(window.location.hash.slice(1) || null)
     readonly connectedSessionIds = new SvelteSet<string>()
+    /** Sesiones cuya terminal tiene a sudo esperando la contraseña. */
+    readonly sudoWaitingSessionIds = new SvelteSet<string>()
 
     /** Sesión abierta en la vista de detalle, si hay alguna. */
     readonly selectedSession: Session | null = $derived(
@@ -48,7 +51,7 @@ export class GatewayStore {
             this.connected = connected
         },
     )
-    readonly #terminalListeners = new Map<string, (chunk: string) => void>()
+    readonly #terminalListeners = new Map<string, TerminalListener>()
 
     /** Conecta con el backend y pide permiso para notificar. Devuelve la función que desconecta. */
     start(): () => void {
@@ -73,6 +76,8 @@ export class GatewayStore {
     /** Abre la vista de detalle de una sesión, o vuelve a la lista con `null`. */
     openSession(sessionId: string | null): void {
         this.selectedSessionId = sessionId
+        const url = sessionId ? `#${sessionId}` : window.location.pathname + window.location.search
+        window.history.replaceState(null, '', url)
     }
 
     /** Resuelve un pendiente con la decisión del operador. */
@@ -113,9 +118,13 @@ export class GatewayStore {
         this.#socket.send({ type: 'terminal:resize', sessionId, cols, rows })
     }
 
-    /** Recibe los bytes de la terminal de una sesión. Devuelve la función que deja de escuchar. */
-    listenTerminal(sessionId: string, listener: (chunk: string) => void): () => void {
+    /**
+     * Recibe la terminal de una sesión: primero su historial y después los bytes nuevos. Devuelve la
+     * función que deja de escuchar.
+     */
+    listenTerminal(sessionId: string, listener: TerminalListener): () => void {
         this.#terminalListeners.set(sessionId, listener)
+        this.#socket.send({ type: 'terminal:attach', sessionId })
         return () => {
             if (this.#terminalListeners.get(sessionId) === listener) {
                 this.#terminalListeners.delete(sessionId)
@@ -161,17 +170,29 @@ export class GatewayStore {
                 break
             }
             case 'terminal:closed': {
-                this.connectedSessionIds.delete((message.payload as { sessionId: string }).sessionId)
+                const { sessionId } = message.payload as { sessionId: string }
+                this.connectedSessionIds.delete(sessionId)
+                this.sudoWaitingSessionIds.delete(sessionId)
                 break
             }
             case 'terminal:data': {
                 const { sessionId, chunk } = message.payload as { sessionId: string; chunk: string }
-                this.#terminalListeners.get(sessionId)?.(chunk)
+                this.#terminalListeners.get(sessionId)?.write(chunk)
+                break
+            }
+            case 'terminal:history': {
+                const { sessionId, data } = message.payload as { sessionId: string; data: string }
+                this.#terminalListeners.get(sessionId)?.replace(data)
                 break
             }
             case 'sudo:prompt': {
-                const { host } = message.payload as { sessionId: string; host: string }
+                const { sessionId, host } = message.payload as { sessionId: string; host: string }
+                this.sudoWaitingSessionIds.add(sessionId)
                 Notifier.notifyIfAway(NOTICE_TITLE, `@${host} pide la contraseña de sudo: abre esa sesión para escribirla`)
+                break
+            }
+            case 'sudo:answered': {
+                this.sudoWaitingSessionIds.delete((message.payload as { sessionId: string }).sessionId)
                 break
             }
         }
@@ -182,8 +203,16 @@ export class GatewayStore {
         this.pending = snapshot.pending
         this.sessions = snapshot.sessions
         this.connectedSessionIds.clear()
+        this.sudoWaitingSessionIds.clear()
         for (const connection of snapshot.connections) {
             this.connectedSessionIds.add(connection.sessionId)
+            if (connection.waitingForSudo) {
+                this.sudoWaitingSessionIds.add(connection.sessionId)
+            }
+        }
+        // Tras una reconexión, la terminal abierta pide de nuevo el historial: se perdió lo emitido entretanto.
+        for (const sessionId of this.#terminalListeners.keys()) {
+            this.#socket.send({ type: 'terminal:attach', sessionId })
         }
     }
 

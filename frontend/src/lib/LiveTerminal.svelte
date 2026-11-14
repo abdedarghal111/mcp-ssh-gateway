@@ -47,7 +47,13 @@
         store.resizeTerminal(sessionId, terminal.cols, terminal.rows)
 
         terminal.onData((data) => store.sendTerminalInput(sessionId, data))
-        const stopListening = store.listenTerminal(sessionId, (chunk) => terminal.write(chunk))
+        const stopListening = store.listenTerminal(sessionId, {
+            write: (chunk) => terminal.write(chunk),
+            replace: (history) => {
+                terminal.reset()
+                terminal.write(history)
+            },
+        })
 
         const resizeObserver = new ResizeObserver(() => fitAddon.fit())
         resizeObserver.observe(container)
@@ -67,6 +73,11 @@
             cerrar servidor
         </button>
     </div>
+    {#if store.sudoWaitingSessionIds.has(sessionId)}
+        <div class="gw-panel-soft gw-glow tw:p-2 tw:text-sm tw:text-gw-warn" role="status">
+            ◐ sudo pide la contraseña: escríbela en la terminal y pulsa intro (la IA no la ve)
+        </div>
+    {/if}
     <div class="terminal-box" bind:this={container}></div>
     <p class="tw:mb-0 tw:text-sm tw:italic tw:text-gw-text-dim">
         lo que escribas aquí va directamente a la sesión SSH real: útil para contraseñas de sudo, verificación de host
