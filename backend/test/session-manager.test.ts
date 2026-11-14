@@ -114,3 +114,23 @@ test('requireValid rechaza una sesión inactiva demasiado tiempo', async () => {
     await sleep(80)
     assert.throws(() => sessions.requireValid(session.token), /inactiva por demasiado tiempo/)
 })
+
+test('una sesión con un trabajo en curso no se cierra por inactividad', async () => {
+    const sessions = newManager({ sessionInactivityMs: 50 })
+    const session = sessions.create('ejecuta algo largo')
+    const endWork = sessions.beginWork(session.id)
+    await sleep(80)
+    assert.doesNotThrow(() => sessions.requireValid(session.token))
+    endWork()
+})
+
+test('al terminar el trabajo la inactividad cuenta desde ese momento', async () => {
+    const sessions = newManager({ sessionInactivityMs: 50 })
+    const session = sessions.create('termina un comando largo')
+    const endWork = sessions.beginWork(session.id)
+    await sleep(80)
+    endWork()
+    assert.doesNotThrow(() => sessions.requireValid(session.token))
+    await sleep(80)
+    assert.throws(() => sessions.requireValid(session.token), /inactiva por demasiado tiempo/)
+})

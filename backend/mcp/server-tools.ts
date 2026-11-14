@@ -64,9 +64,9 @@ export class ServerTools extends ToolGroup {
                     )
                 }
 
-                const client = sshClients.getOrCreate(session.id, profile)
                 try {
-                    await humanApproval.keepAliveWhile(client.connect(), extra, `conectando a ${label}...`)
+                    const client = sshClients.getOrCreate(session.id, profile)
+                    await humanApproval.keepAliveWhile(client.connect(), extra, `conectando a ${label}...`, session.id)
                     sessions.setHost(session.id, label)
                     const message = ServerTools.#describeConnection(client, label)
                     approvals.attachOutcome(item.id, { output: message })

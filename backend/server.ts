@@ -37,16 +37,23 @@ const hostCache = new HostCache(path.join(dataDir, 'hosts-cache.json'))
 const hostAuth = new HostAuth(approvals, config.approvalTimeoutMs)
 const keyInstaller = new SshKeyInstaller(approvals, hostCache, path.join(dataDir, 'generated_keys'))
 const sshClients = new SshClientRegistry(sessions, hostAuth, keyInstaller)
+const diffs = new DiffEngine()
 const originGuard = new OriginGuard(config.host)
 const mcpFactory = new McpServerFactory({
     config,
     approvals,
-    humanApproval: new HumanApproval(approvals, config.approvalTimeoutMs),
+    humanApproval: new HumanApproval(approvals, sessions, config.approvalTimeoutMs),
     sessions,
     sshClients,
     hostCache,
-    diffs: new DiffEngine(),
+    diffs,
     audit: new AuditLog(path.resolve(rootDir, config.auditDbPath)),
+})
+
+// Una sesión cerrada no deja nada que se pueda aprobar ni aplicar después.
+sessions.on('session:closed', (session) => {
+    approvals.denyAllOf(session.id)
+    diffs.clearSession(session.id)
 })
 
 try {

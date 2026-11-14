@@ -48,7 +48,7 @@ export class CommandTools extends ToolGroup {
 
                 try {
                     const run = this.currentClient(session).runCommand(command, approval.itemId)
-                    const result = await this.deps.humanApproval.keepAliveWhile(run, extra, `ejecutando: ${command}`)
+                    const result = await this.deps.humanApproval.keepAliveWhile(run, extra, `ejecutando: ${command}`, session.id)
                     approvals.attachOutcome(approval.itemId, { output: result.output, exitCode: result.exitCode })
                     audit.record({ actionType: 'run_command', detail: command, sessionToken: token, riskLevel: risk, approved: true, result: `exit ${result.exitCode}` })
                     return ToolGroup.text(result.output)

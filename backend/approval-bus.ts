@@ -127,6 +127,18 @@ export class ApprovalBus extends EventEmitter<ApprovalEvents> {
         return item
     }
 
+    /**
+     * Deniega todo lo que una sesión tiene aún pendiente, p. ej. al cerrarse: así nadie puede
+     * aprobar después algo de una sesión que ya no existe.
+     */
+    denyAllOf(sessionId: string): void {
+        for (const item of this.#items.values()) {
+            if (item.sessionId === sessionId && item.status === 'pending') {
+                this.resolve(item.id, 'denied')
+            }
+        }
+    }
+
     /** Marca un pendiente como caducado; lo usan también las esperas propias (ver `HostAuth`). */
     expire(id: string): PendingItem | undefined {
         const item = this.#items.get(id)

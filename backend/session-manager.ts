@@ -52,6 +52,8 @@ export class SessionManager extends EventEmitter<SessionEvents> {
      * Nunca se guardan en disco.
      */
     readonly #alwaysApproved = new Map<string, Set<string>>()
+    /** Trabajos en curso por sesión (esperando una aprobación o ejecutando algo). */
+    readonly #busy = new Map<string, number>()
 
     constructor(config: Pick<Config, 'sessionTimeoutMs' | 'sessionMaxCalls' | 'sessionInactivityMs'>) {
         super()
@@ -106,7 +108,7 @@ export class SessionManager extends EventEmitter<SessionEvents> {
             this.#close(session, 'expired')
             throw new Error('Sesión expirada. Llama a request_access de nuevo.')
         }
-        if (now - session.lastUsedAt > this.#config.sessionInactivityMs) {
+        if (this.#isIdleTooLong(session, now)) {
             this.#close(session, 'expired')
             throw new Error('Sesión inactiva por demasiado tiempo. Llama a request_access de nuevo.')
         }
@@ -117,6 +119,32 @@ export class SessionManager extends EventEmitter<SessionEvents> {
         session.callsRemaining--
         session.lastUsedAt = now
         return session
+    }
+
+    /**
+     * Marca la sesión como ocupada mientras dura un trabajo largo: esperar a la persona o un comando
+     * que tarda no es inactividad, y cerrar la sesión mataría el comando ya aprobado.
+     * @returns Función que marca el final del trabajo.
+     */
+    beginWork(id: string): () => void {
+        this.#busy.set(id, (this.#busy.get(id) ?? 0) + 1)
+        let ended = false
+        return () => {
+            if (ended) {
+                return
+            }
+            ended = true
+            const remaining = (this.#busy.get(id) ?? 1) - 1
+            if (remaining > 0) {
+                this.#busy.set(id, remaining)
+            } else {
+                this.#busy.delete(id)
+            }
+            const session = this.get(id)
+            if (session) {
+                session.lastUsedAt = Date.now()
+            }
+        }
     }
 
     /** Guarda el servidor que `connect_server` ha conectado. */
@@ -176,9 +204,17 @@ export class SessionManager extends EventEmitter<SessionEvents> {
             if (session.status !== 'active') {
                 continue
             }
-            if (now > session.expiresAt || now - session.lastUsedAt > this.#config.sessionInactivityMs) {
+            if (now > session.expiresAt || this.#isIdleTooLong(session, now)) {
                 this.#close(session, 'expired')
             }
         }
+    }
+
+    /** Sin trabajos en curso y sin llamadas desde hace más de lo permitido. */
+    #isIdleTooLong(session: Session, now: number): boolean {
+        if (this.#busy.has(session.id)) {
+            return false
+        }
+        return now - session.lastUsedAt > this.#config.sessionInactivityMs
     }
 }

@@ -77,3 +77,16 @@ test('waitForDecision caduca si nadie responde a tiempo', async () => {
     assert.equal(await bus.waitForDecision(item.id), 'expired')
     assert.equal(bus.get(item.id)?.status, 'expired')
 })
+
+test('denyAllOf deniega solo lo pendiente de esa sesión y desbloquea a quien esperaba', async () => {
+    const bus = newBus()
+    const mine = bus.create({ type: 'connect_server', sessionId: 'a', tool: 'connect_server', detail: 'x', risk: 'medium' })
+    const done = bus.createApproved({ type: 'read_file', sessionId: 'a', tool: 'read_file', detail: '/tmp/x', risk: 'low' })
+    const theirs = bus.create({ type: 'run_command', sessionId: 'b', tool: 'run_command', detail: 'ls', risk: 'low' })
+    const waiting = bus.waitForDecision(mine.id)
+
+    bus.denyAllOf('a')
+    assert.equal(await waiting, 'denied')
+    assert.equal(bus.get(done.id)?.status, 'approved')
+    assert.equal(bus.get(theirs.id)?.status, 'pending')
+})
