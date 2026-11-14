@@ -1,6 +1,6 @@
 /**
- * @file Tests de integración de `SshClient` contra un servidor SSH real en Docker: contraseña, claves,
- * verificación del servidor, sudo, historial de la terminal y los casos que podían colgarla.
+ * @file Tests de integración de `ServerConnection` contra un servidor SSH real en Docker: contraseña,
+ * claves, verificación del servidor, sudo, historial de la terminal y los casos que podían colgarla.
  *
  * Se lanzan con `pnpm test:integration`; sin Docker se saltan.
  */
@@ -13,10 +13,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { ApprovalBus } from '../../approval-bus.ts'
 import { HostAuth } from '../../host-auth.ts'
-import { HostCache, type HostProfile } from '../../host-cache.ts'
-import { HostKeyMismatchError, HostKeyVerifier } from '../../ssh/host-key-verifier.ts'
+import { HostCache } from '../../host-cache.ts'
+import { HostKeyMismatchError, type KnownHost } from '../../ssh/known-host.ts'
 import { CancelledByOperatorError } from '../../ssh/running-task.ts'
-import { SshClient } from '../../ssh/ssh-client.ts'
+import { ServerConnection } from '../../ssh/server-connection.ts'
 import { SshKeyInstaller } from '../../ssh/ssh-key-installer.ts'
 import { TestSshServer } from './test-ssh-server.ts'
 
@@ -26,37 +26,35 @@ type Answer = 'password' | 'password-and-key' | 'nothing'
 /** Piezas nuevas para cada prueba, con su propia caché y carpeta de claves. */
 class Fixture {
     readonly approvals = new ApprovalBus(10_000)
-    readonly hostAuth = new HostAuth(this.approvals, 10_000)
+    readonly hostAuth = new HostAuth(this.approvals)
     readonly hostCache: HostCache
-    readonly verifier: HostKeyVerifier
     readonly installer: SshKeyInstaller
-    readonly profile: HostProfile
+    readonly profile: KnownHost
     /** Veces que se ha pedido la contraseña por el panel. */
     passwordRequests = 0
 
     constructor(server: TestSshServer, answer: Answer, dataDir = mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-it-'))) {
         this.hostCache = new HostCache(path.join(dataDir, 'hosts-cache.json'))
-        this.verifier = new HostKeyVerifier(this.hostCache)
-        this.installer = new SshKeyInstaller(this.approvals, this.hostCache, path.join(dataDir, 'keys'), this.verifier)
-        this.profile = this.hostCache.getOrCreate(server.host, server.port, TestSshServer.USERNAME)
-        this.approvals.on('pending:new', (item) => {
-            if (item.type !== 'ssh_connect') {
+        this.installer = new SshKeyInstaller(this.approvals, path.join(dataDir, 'keys'))
+        this.profile = this.hostCache.getOrCreate({ host: server.host, port: server.port, username: TestSshServer.USERNAME })
+        this.approvals.on('pending:new', (action) => {
+            if (action.type !== 'ssh_connect') {
                 return
             }
             this.passwordRequests++
             // El aviso sale antes de que HostAuth empiece a esperar: se responde después, como la persona.
             if (answer !== 'nothing') {
-                setImmediate(() => this.hostAuth.submitPassword(item.id, TestSshServer.PASSWORD, answer === 'password-and-key'))
+                setImmediate(() => this.hostAuth.submitPassword(action.id, { password: TestSshServer.PASSWORD, saveKey: answer === 'password-and-key' }))
             }
         })
     }
 
-    newClient(): SshClient {
-        return new SshClient('sesion-test', this.profile, this.hostAuth, this.installer, this.verifier)
+    newClient(): ServerConnection {
+        return new ServerConnection('sesion-test', this.profile, this.hostAuth, this.installer)
     }
 
-    /** Cliente ya conectado con contraseña. */
-    async connected(): Promise<SshClient> {
+    /** Conexión ya establecida con contraseña. */
+    async connected(): Promise<ServerConnection> {
         const client = this.newClient()
         await client.connect()
         return client
@@ -65,7 +63,7 @@ class Fixture {
 
 const docker = TestSshServer.available()
 
-describe('SshClient contra un servidor SSH real', { skip: docker ? false : 'Docker no está disponible', timeout: 300_000 }, () => {
+describe('ServerConnection contra un servidor SSH real', { skip: docker ? false : 'Docker no está disponible', timeout: 300_000 }, () => {
     const server = new TestSshServer()
 
     before(async () => {
@@ -111,7 +109,7 @@ describe('SshClient contra un servidor SSH real', { skip: docker ? false : 'Dock
 
     test('si la clave del servidor cambia, rechaza la conexión', async () => {
         const fixture = new Fixture(server, 'password')
-        fixture.profile.hostKey = 'SHA256:huella-de-otro-servidor'
+        fixture.profile.pinHostKey('SHA256:huella-de-otro-servidor')
         await assert.rejects(fixture.newClient().connect(), HostKeyMismatchError)
     })
 
@@ -198,10 +196,10 @@ describe('SshClient contra un servidor SSH real', { skip: docker ? false : 'Dock
     test('desconectar mientras se espera la contraseña no deja ninguna conexión abierta', async () => {
         const fixture = new Fixture(server, 'nothing')
         const client = fixture.newClient()
-        fixture.approvals.once('pending:new', (item) => {
+        fixture.approvals.once('pending:new', (action) => {
             setImmediate(() => {
                 client.disconnect()
-                fixture.hostAuth.submitPassword(item.id, TestSshServer.PASSWORD, false)
+                fixture.hostAuth.submitPassword(action.id, { password: TestSshServer.PASSWORD, saveKey: false })
             })
         })
         await assert.rejects(client.connect(), /se cerró mientras se establecía/)

@@ -25,7 +25,7 @@ export class HostAuthRoutes {
                 res.status(400).json({ error: 'Falta la contraseña' })
                 return
             }
-            if (!this.#hostAuth.submitPassword(req.params.id, password, Boolean(saveKey))) {
+            if (!this.#hostAuth.submitPassword(req.params.id, { password, saveKey: Boolean(saveKey) })) {
                 res.status(404).json({ error: 'No encontrado o ya resuelto' })
                 return
             }

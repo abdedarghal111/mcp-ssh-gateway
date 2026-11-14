@@ -5,9 +5,9 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { DiffEngine } from '../diff-engine.ts'
-import { ErrorMessage } from '../lib/error-message.ts'
 import { RiskClassifier } from '../risk-classifier.ts'
 import { ToolGroup } from './tool-group.ts'
+import { ToolResult } from './tool-result.ts'
 
 /** Lee archivos y edita con un diff que la persona revisa antes de aplicarlo. */
 export class FileTools extends ToolGroup {
@@ -22,23 +22,24 @@ export class FileTools extends ToolGroup {
                     path: z.string(),
                 },
             },
-            async ({ token, path }) => {
-                const { approvals, audit } = this.deps
+            async ({ token, path }, extra) => {
                 const session = this.requireSession(token)
-                const client = this.requireConnectedClient(session)
-                const item = approvals.createApproved({ type: 'read_file', sessionId: session.id, tool: 'read_file', host: session.host, detail: path, risk: 'low' })
-
-                try {
-                    const content = await client.readFile(path)
-                    approvals.attachOutcome(item.id, { output: content })
-                    audit.record({ actionType: 'read_file', detail: path, sessionToken: token, approved: true, result: 'ok' })
-                    return ToolGroup.text(content)
-                } catch (err) {
-                    const message = ErrorMessage.of(err)
-                    approvals.attachOutcome(item.id, { error: message })
-                    audit.record({ actionType: 'read_file', detail: path, sessionToken: token, approved: true, result: `error: ${message}` })
-                    return ToolGroup.error(`No se pudo leer el archivo: ${message}`)
-                }
+                const connection = ToolGroup.requireConnection(session)
+                return this.deps.gate.run(
+                    {
+                        tool: 'read_file',
+                        type: 'read_file',
+                        session,
+                        detail: path,
+                        risk: 'low',
+                        failed: 'No se pudo leer el archivo',
+                    },
+                    extra,
+                    async () => {
+                        const content = await connection.readFile(path)
+                        return { text: content, audit: 'ok' }
+                    },
+                )
             },
         )
 
@@ -54,23 +55,28 @@ export class FileTools extends ToolGroup {
                     new_content: z.string(),
                 },
             },
-            async ({ token, path, new_content }) => {
-                const { approvals, diffs, audit } = this.deps
+            async ({ token, path, new_content }, extra) => {
                 const session = this.requireSession(token)
-                const client = this.requireConnectedClient(session)
-                const item = approvals.createApproved({ type: 'propose_file_edit', sessionId: session.id, tool: 'propose_file_edit', host: session.host, detail: path, risk: 'low' })
-
-                try {
-                    const staged = diffs.propose({ sessionId: session.id, host: session.host }, path, await client.readFile(path), new_content)
-                    approvals.attachOutcome(item.id, { output: `diff generado (edit_id: ${staged.id})` })
-                    audit.record({ actionType: 'propose_file_edit', detail: path, sessionToken: token, result: 'diff generado' })
-                    return ToolGroup.text(JSON.stringify({ edit_id: staged.id, diff: staged.diff }))
-                } catch (err) {
-                    const message = ErrorMessage.of(err)
-                    approvals.attachOutcome(item.id, { error: message })
-                    audit.record({ actionType: 'propose_file_edit', detail: path, sessionToken: token, result: `error: ${message}` })
-                    return ToolGroup.error(`No se pudo generar el diff: ${message}`)
-                }
+                const connection = ToolGroup.requireConnection(session)
+                return this.deps.gate.run(
+                    {
+                        tool: 'propose_file_edit',
+                        type: 'propose_file_edit',
+                        session,
+                        detail: path,
+                        risk: 'low',
+                        failed: 'No se pudo generar el diff',
+                    },
+                    extra,
+                    async () => {
+                        const staged = this.deps.diffs.propose({ sessionId: session.id, host: session.host }, path, await connection.readFile(path), new_content)
+                        return {
+                            text: JSON.stringify({ edit_id: staged.id, diff: staged.diff }),
+                            outcome: { output: `diff generado (edit_id: ${staged.id})` },
+                            audit: 'diff generado',
+                        }
+                    },
+                )
             },
         )
 
@@ -85,54 +91,47 @@ export class FileTools extends ToolGroup {
                 },
             },
             async ({ token, edit_id }, extra) => {
-                const { approvals, humanApproval, diffs, audit } = this.deps
+                const { diffs, gate } = this.deps
                 const session = this.requireSession(token)
-                this.requireConnectedClient(session)
+                ToolGroup.requireConnection(session)
 
                 // Solo una edición propuesta en esta sesión y contra este mismo servidor.
                 const staged = diffs.get(edit_id, { sessionId: session.id, host: session.host })
                 if (!staged) {
-                    return ToolGroup.error(`No existe ningún edit_id pendiente con ese id en esta sesión y servidor: ${edit_id}`)
+                    return ToolResult.error(`No existe ningún edit_id pendiente con ese id en esta sesión y servidor: ${edit_id}`)
                 }
 
-                const risk = RiskClassifier.classifyFileEdit(staged.path)
-                const item = approvals.create({
-                    type: 'apply_file_edit',
-                    sessionId: session.id,
-                    tool: 'apply_file_edit',
-                    host: session.host,
-                    detail: staged.path,
-                    diff: staged.diff,
-                    risk,
-                })
-                const decision = await humanApproval.waitFor(item.id, extra, `edición de archivo (${staged.path})`)
-                if (decision !== 'approved') {
-                    const reasonNote = approvals.denyReasonNote(item.id)
-                    audit.record({ actionType: 'apply_file_edit', detail: staged.path, sessionToken: token, riskLevel: risk, approved: false, result: decision + reasonNote })
-                    return ToolGroup.error(
-                        decision === 'denied'
-                            ? `El operador denegó la edición de: ${staged.path}.${reasonNote}`
-                            : `Nadie respondió a tiempo la aprobación de: ${staged.path}`,
-                    )
-                }
-
-                try {
-                    const client = this.currentClient(session)
-                    // Si el archivo cambió desde la propuesta, el diff aprobado ya no es lo que se escribiría.
-                    if (DiffEngine.hash(await client.readFile(staged.path)) !== staged.originalHash) {
-                        throw new Error('El archivo ha cambiado desde que se propuso la edición; no se escribe nada. Vuelve a llamar a propose_file_edit.')
-                    }
-                    await client.writeFile(staged.path, staged.newContent)
-                    diffs.clear(edit_id)
-                    approvals.attachOutcome(item.id, { output: `archivo actualizado: ${staged.path}` })
-                    audit.record({ actionType: 'apply_file_edit', detail: staged.path, sessionToken: token, riskLevel: risk, approved: true, result: 'ok' })
-                    return ToolGroup.text(`Archivo actualizado: ${staged.path}`)
-                } catch (err) {
-                    const message = ErrorMessage.of(err)
-                    approvals.attachOutcome(item.id, { error: message })
-                    audit.record({ actionType: 'apply_file_edit', detail: staged.path, sessionToken: token, riskLevel: risk, approved: true, result: `error: ${message}` })
-                    return ToolGroup.error(`No se pudo escribir el archivo: ${message}`)
-                }
+                return gate.run(
+                    {
+                        tool: 'apply_file_edit',
+                        type: 'apply_file_edit',
+                        session,
+                        detail: staged.path,
+                        diff: staged.diff,
+                        risk: RiskClassifier.classifyFileEdit(staged.path),
+                        approval: {
+                            waiting: `edición de archivo (${staged.path})`,
+                            denied: `El operador denegó la edición de: ${staged.path}.`,
+                            expired: `Nadie respondió a tiempo la aprobación de: ${staged.path}`,
+                        },
+                        failed: 'No se pudo escribir el archivo',
+                    },
+                    extra,
+                    async () => {
+                        const connection = ToolGroup.currentConnection(session)
+                        // Si el archivo cambió desde la propuesta, el diff aprobado ya no es lo que se escribiría.
+                        if (DiffEngine.hash(await connection.readFile(staged.path)) !== staged.originalHash) {
+                            throw new Error('El archivo ha cambiado desde que se propuso la edición; no se escribe nada. Vuelve a llamar a propose_file_edit.')
+                        }
+                        await connection.writeFile(staged.path, staged.newContent)
+                        diffs.clear(edit_id)
+                        return {
+                            text: `Archivo actualizado: ${staged.path}`,
+                            outcome: { output: `archivo actualizado: ${staged.path}` },
+                            audit: 'ok',
+                        }
+                    },
+                )
             },
         )
     }

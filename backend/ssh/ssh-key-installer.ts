@@ -6,11 +6,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ApprovalBus } from '../approval-bus.ts'
-import { HostCache, type HostProfile } from '../host-cache.ts'
 import { ErrorMessage } from '../lib/error-message.ts'
-import type { HostKeyVerifier } from './host-key-verifier.ts'
+import type { KnownHost } from './known-host.ts'
 import type { RunningTask } from './running-task.ts'
-import { SshClient } from './ssh-client.ts'
+import { SshLink } from './ssh-link.ts'
 
 /**
  * Instala una clave cuando la persona marca «guardar clave» en el formulario de la contraseña.
@@ -19,39 +18,34 @@ import { SshClient } from './ssh-client.ts'
  */
 export class SshKeyInstaller {
     readonly #approvals: ApprovalBus
-    readonly #hostCache: HostCache
     readonly #keysDir: string
-    readonly #verifier: HostKeyVerifier
 
     /** @param keysDir Carpeta de las claves generadas; vive en `data/` porque las genera el gateway. */
-    constructor(approvals: ApprovalBus, hostCache: HostCache, keysDir: string, verifier: HostKeyVerifier) {
+    constructor(approvals: ApprovalBus, keysDir: string) {
         this.#approvals = approvals
-        this.#hostCache = hostCache
         this.#keysDir = keysDir
-        this.#verifier = verifier
     }
 
     /**
-     * Genera la clave en local, la añade a `authorized_keys` del servidor y la guarda en la caché.
+     * Genera la clave en local, la añade a `authorized_keys` del servidor y la guarda en el servidor recordado.
      * @param task Ejecución en curso de la conexión, para poder cancelar la instalación desde el panel.
      */
-    async install(sessionId: string, profile: HostProfile, password: string, task: RunningTask): Promise<void> {
+    async install(sessionId: string, host: KnownHost, password: string, task: RunningTask): Promise<void> {
         mkdirSync(this.#keysDir, { recursive: true })
-        const label = HostCache.label(profile)
-        const keyPath = path.join(this.#keysDir, `${SshKeyInstaller.#sanitize(label)}.key`)
+        const keyPath = path.join(this.#keysDir, `${SshKeyInstaller.#sanitize(host.label)}.key`)
         const keygenCommand = `ssh-keygen -t ed25519 -f ${keyPath} -N "" -C mcp-gateway`
 
-        const item = this.#approvals.createApproved({
+        const action = this.#approvals.createApproved({
             type: 'install_key',
             sessionId,
             tool: 'install_key',
-            host: label,
+            host: host.label,
             detail: 'El operador pidió guardar una clave nueva para no tener que escribir la contraseña otra vez. Se genera localmente y se instala en el servidor.',
             risk: 'medium',
         })
 
         try {
-            this.#approvals.attachOutcome(item.id, { output: `$ ${keygenCommand}`, final: false })
+            action.attachOutcome({ output: `$ ${keygenCommand}`, final: false })
 
             // «y» por la entrada estándar: si la clave ya existe de un intento anterior, ssh-keygen pregunta
             // si sobrescribirla y, sin respuesta, se quedaría esperando para siempre.
@@ -63,62 +57,35 @@ export class SshKeyInstaller {
             const remoteCommand = `mkdir -p ~/.ssh && chmod 700 ~/.ssh && grep -qxF "${publicKey}" ~/.ssh/authorized_keys 2>/dev/null || printf '%s\\n' "${publicKey}" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`
             const steps = `$ ${keygenCommand}\n(clave local generada en "${keyPath}")\n\n$ ${remoteCommand}`
 
-            this.#approvals.attachOutcome(item.id, {
-                output: `${steps}\n(ejecutando en ${profile.username}@${profile.host}...)`,
-                final: false,
-            })
-
-            await this.#runRemote(profile, password, remoteCommand, item.id, task)
-
-            this.#hostCache.updatePrivateKeyPath(profile, keyPath)
-            profile.privateKeyPath = keyPath
-
-            this.#approvals.attachOutcome(item.id, {
-                output: `${steps}\n(exit 0: clave instalada, la próxima conexión ya no pedirá contraseña)`,
-            })
+            action.attachOutcome({ output: `${steps}\n(ejecutando en ${host.username}@${host.host}...)`, final: false })
+            await SshKeyInstaller.#runRemote(host, password, remoteCommand, action.id, task)
+            host.setPrivateKey(keyPath)
+            action.attachOutcome({ output: `${steps}\n(exit 0: clave instalada, la próxima conexión ya no pedirá contraseña)` })
         } catch (err) {
-            this.#approvals.attachOutcome(item.id, { error: ErrorMessage.of(err) })
+            action.attachOutcome({ error: ErrorMessage.of(err) })
             throw err
         }
     }
 
     /** Ejecuta el comando en una conexión aparte, cancelable desde el panel. */
-    async #runRemote(profile: HostProfile, password: string, command: string, itemId: string, task: RunningTask): Promise<void> {
-        const client = await SshClient.open(profile, { password }, this.#verifier)
-        let output = ''
+    static async #runRemote(host: KnownHost, password: string, command: string, itemId: string, task: RunningTask): Promise<void> {
+        const link = await SshLink.open(host, { password })
         try {
-            await new Promise<void>((resolve, reject) => {
+            const result = await new Promise<{ output: string; exitCode: number | null }>((resolve, reject) => {
                 task.start(itemId, (reason) => {
-                    client.end()
+                    link.close()
                     reject(reason)
                 })
-                client.exec(command, (err, stream) => {
-                    if (err) {
-                        task.finish()
-                        reject(err)
-                        return
-                    }
-                    // Hay que leer también la salida estándar: si nadie la lee, el stream se queda en pausa y
-                    // «close» puede no llegar nunca. Se acumula todo para que la persona vea la salida real si falla.
-                    stream.on('data', (chunk: Buffer) => {
-                        output += chunk.toString('utf8')
-                    })
-                    stream.stderr.on('data', (chunk: Buffer) => {
-                        output += chunk.toString('utf8')
-                    })
-                    stream.on('close', (code: number | null) => {
-                        task.finish()
-                        if (code === 0) {
-                            resolve()
-                            return
-                        }
-                        const detail = output.trim() ? `: ${output.trim()}` : ''
-                        reject(new Error(`la instalación de la clave terminó con código ${code}${detail}`))
-                    })
-                })
+                link.exec(command).then(resolve, reject)
             })
+            if (result.exitCode !== 0) {
+                // Con la salida real, la persona ve por qué falló.
+                const detail = result.output.trim() ? `: ${result.output.trim()}` : ''
+                throw new Error(`la instalación de la clave terminó con código ${result.exitCode}${detail}`)
+            }
         } finally {
-            client.end()
+            task.finish()
+            link.close()
         }
     }
 

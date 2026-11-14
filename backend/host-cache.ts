@@ -2,92 +2,62 @@
  * @file Caché de los servidores a los que la IA ha pedido conectarse y de las claves SSH generadas para ellos.
  *
  * El gateway no tiene una lista fija de servidores: la IA elige host, puerto y usuario en cada
- * `connect_server`. Aquí solo se recuerda qué servidores se han pedido y si tienen una clave propia,
- * para no volver a pedir la contraseña. Vive en `data/` porque es estado que genera el gateway,
- * no configuración que prepare una persona.
+ * `connect_server`. Aquí solo se recuerda qué servidores se han pedido, su huella y si tienen una
+ * clave propia, para no volver a pedir la contraseña. Vive en `data/` porque es estado que genera el
+ * gateway, no configuración que prepare una persona.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-
-/** Servidor recordado. */
-export interface HostProfile {
-    host: string
-    port: number
-    username: string
-    /** Clave privada guardada para este servidor; vacía si aún no hay ninguna. */
-    privateKeyPath: string
-    usePty: boolean
-    /** Huella de la clave del servidor vista en la primera conexión; vacía si aún no se ha conectado nunca. */
-    hostKey?: string
-}
+import { KnownHost, type HostAddress, type KnownHostData } from './ssh/known-host.ts'
 
 interface HostCacheFile {
-    hosts: HostProfile[]
+    hosts: KnownHostData[]
 }
 
-/** Lee y guarda la caché en un archivo JSON. */
+/** Lee y guarda la caché en un archivo JSON; cada servidor guarda solo sus propios cambios. */
 export class HostCache {
     readonly #filePath: string
-    #profiles: Map<string, HostProfile> | null = null
+    #hosts: Map<string, KnownHost> | null = null
 
     /** @param filePath Ruta absoluta del JSON; se crea al guardar el primer servidor. */
     constructor(filePath: string) {
         this.#filePath = filePath
     }
 
-    /** Etiqueta legible de un servidor: `usuario@host:puerto`. */
-    static label(profile: Pick<HostProfile, 'host' | 'port' | 'username'>): string {
-        return `${profile.username}@${profile.host}:${profile.port}`
-    }
-
-    /** Devuelve el servidor recordado, con su clave si la tiene, o lo crea sin clave. */
-    getOrCreate(host: string, port: number, username: string): HostProfile {
-        const profiles = this.#load()
-        const key = HostCache.label({ host, port, username })
-        let profile = profiles.get(key)
-        if (!profile) {
-            profile = { host, port, username, privateKeyPath: '', usePty: true }
-            profiles.set(key, profile)
+    /** Devuelve el servidor recordado, con su clave y su huella si las tiene, o lo crea sin nada. */
+    getOrCreate(address: HostAddress): KnownHost {
+        const hosts = this.#load()
+        const label = KnownHost.label(address)
+        let known = hosts.get(label)
+        if (!known) {
+            known = this.#track({ ...address, privateKeyPath: '' })
+            hosts.set(label, known)
             this.#save()
         }
-        return profile
+        return known
     }
 
-    /** Guarda la clave generada cuando la persona elige no volver a escribir la contraseña. */
-    updatePrivateKeyPath(profile: Pick<HostProfile, 'host' | 'port' | 'username'>, privateKeyPath: string): void {
-        const cached = this.#load().get(HostCache.label(profile))
-        if (!cached) {
-            return
+    #load(): Map<string, KnownHost> {
+        if (this.#hosts) {
+            return this.#hosts
         }
-        cached.privateKeyPath = privateKeyPath
-        this.#save()
-    }
-
-    /** Guarda la huella de la clave del servidor, que se exigirá en las conexiones siguientes. */
-    updateHostKey(profile: Pick<HostProfile, 'host' | 'port' | 'username'>, hostKey: string): void {
-        const cached = this.#load().get(HostCache.label(profile))
-        if (!cached) {
-            return
-        }
-        cached.hostKey = hostKey
-        this.#save()
-    }
-
-    #load(): Map<string, HostProfile> {
-        if (this.#profiles) {
-            return this.#profiles
-        }
-        this.#profiles = new Map()
+        this.#hosts = new Map()
         try {
             const parsed = JSON.parse(readFileSync(this.#filePath, 'utf8')) as HostCacheFile
-            for (const profile of parsed.hosts ?? []) {
-                this.#profiles.set(HostCache.label(profile), profile)
+            for (const data of parsed.hosts ?? []) {
+                const known = this.#track(data)
+                this.#hosts.set(known.label, known)
             }
         } catch {
             // El archivo aún no existe: se empieza con la caché vacía.
         }
-        return this.#profiles
+        return this.#hosts
+    }
+
+    /** Crea el servidor de modo que cada cambio suyo se guarde en disco. */
+    #track(data: KnownHostData): KnownHost {
+        return new KnownHost(data, () => this.#save())
     }
 
     #save(): void {

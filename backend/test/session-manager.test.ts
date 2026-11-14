@@ -1,5 +1,5 @@
 /**
- * @file Tests de `SessionManager`: creación, cierre, validación, caducidad y comandos aprobados «siempre».
+ * @file Tests de `SessionManager` y `Session`: creación, cierre, validación, caducidad y comandos aprobados «siempre».
  */
 
 import { test } from 'node:test'
@@ -7,9 +7,14 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { SessionManager } from '../session-manager.ts'
 
-/** Gestor con límites holgados salvo los que cambie cada prueba. */
+/** Gestor con límites holgados salvo los que cambie cada prueba; estas pruebas no abren conexiones. */
 function newManager(overrides: { sessionTimeoutMs?: number; sessionMaxCalls?: number; sessionInactivityMs?: number } = {}): SessionManager {
-    return new SessionManager({ sessionTimeoutMs: 60_000, sessionMaxCalls: 1000, sessionInactivityMs: 60_000, ...overrides })
+    return new SessionManager(
+        { sessionTimeoutMs: 60_000, sessionMaxCalls: 1000, sessionInactivityMs: 60_000, ...overrides },
+        () => {
+            throw new Error('estas pruebas no abren conexiones')
+        },
+    )
 }
 
 test('create genera un token y la sesión aparece activa en list', () => {
@@ -20,10 +25,11 @@ test('create genera un token y la sesión aparece activa en list', () => {
     assert.ok(sessions.list().some((s) => s.id === session.id))
 })
 
-test('toPublic quita el token y conserva el resto de la sesión', () => {
+test('en JSON la sesión no lleva el token y conserva el resto', () => {
     const session = newManager().create('probar cosas')
-    const visible = SessionManager.toPublic(session)
+    const visible = JSON.parse(JSON.stringify(session))
     assert.equal('token' in visible, false)
+    assert.doesNotMatch(JSON.stringify(session), new RegExp(session.token))
     assert.equal(visible.id, session.id)
     assert.equal(visible.reason, session.reason)
 })
@@ -31,28 +37,31 @@ test('toPublic quita el token y conserva el resto de la sesión', () => {
 test('close marca la sesión como cerrada pero la deja visible', () => {
     const sessions = newManager()
     const session = sessions.create('para cerrar')
-    const closed = sessions.close(session.id, 'closed_by_tool')
-    assert.equal(closed?.status, 'closed')
-    assert.equal(closed?.closedReason, 'closed_by_tool')
+    assert.equal(session.close('closed_by_tool'), true)
+    assert.equal(session.status, 'closed')
+    assert.equal(session.closedReason, 'closed_by_tool')
 
     // No se borra: queda en solo lectura.
     assert.ok(sessions.get(session.id))
     assert.ok(sessions.list().some((s) => s.id === session.id && s.status === 'closed'))
 })
 
-test('close devuelve undefined si no existe o ya estaba cerrada', () => {
+test('close emite session:closed una sola vez', () => {
     const sessions = newManager()
-    assert.equal(sessions.close('id-inventado', 'closed_by_operator'), undefined)
-
     const session = sessions.create('se cierra dos veces')
-    sessions.close(session.id, 'closed_by_tool')
-    assert.equal(sessions.close(session.id, 'closed_by_operator'), undefined)
+    let closedEvents = 0
+    sessions.on('session:closed', () => {
+        closedEvents++
+    })
+    session.close('closed_by_tool')
+    assert.equal(session.close('closed_by_operator'), false)
+    assert.equal(closedEvents, 1)
 })
 
 test('una sesión cerrada ya no pasa requireValid', () => {
     const sessions = newManager()
     const session = sessions.create('cerrada, no usable')
-    sessions.close(session.id, 'closed_by_tool')
+    session.close('closed_by_tool')
     assert.throws(() => sessions.requireValid(session.token), /no encontrada o cerrada/)
 })
 
@@ -73,22 +82,27 @@ test('isAlwaysApproved es false hasta marcarlo, y va por sesión', () => {
     const sessions = newManager()
     const sessionA = sessions.create('A')
     const sessionB = sessions.create('B')
-    assert.equal(sessions.isAlwaysApproved(sessionA.id, 'ls -la'), false)
+    assert.equal(sessionA.isAlwaysApproved('ls -la'), false)
 
-    sessions.markAlwaysApproved(sessionA.id, 'ls -la')
-    assert.equal(sessions.isAlwaysApproved(sessionA.id, 'ls -la'), true)
-    assert.equal(sessions.isAlwaysApproved(sessionA.id, 'cat /etc/hosts'), false, 'solo ese comando exacto')
-    assert.equal(sessions.isAlwaysApproved(sessionB.id, 'ls -la'), false, 'no se comparte entre sesiones')
+    sessionA.approveAlways('ls -la')
+    assert.equal(sessionA.isAlwaysApproved('ls -la'), true)
+    assert.equal(sessionA.isAlwaysApproved('cat /etc/hosts'), false, 'solo ese comando exacto')
+    assert.equal(sessionB.isAlwaysApproved('ls -la'), false, 'no se comparte entre sesiones')
 })
 
 test('cerrar la sesión olvida sus comandos aprobados «siempre»', () => {
-    const sessions = newManager()
-    const session = sessions.create('se cierra y se olvida')
-    sessions.markAlwaysApproved(session.id, 'whoami')
-    assert.equal(sessions.isAlwaysApproved(session.id, 'whoami'), true)
+    const session = newManager().create('se cierra y se olvida')
+    session.approveAlways('whoami')
+    assert.equal(session.isAlwaysApproved('whoami'), true)
 
-    sessions.close(session.id, 'closed_by_tool')
-    assert.equal(sessions.isAlwaysApproved(session.id, 'whoami'), false)
+    session.close('closed_by_tool')
+    assert.equal(session.isAlwaysApproved('whoami'), false)
+})
+
+test('una sesión cerrada no abre conexiones', () => {
+    const session = newManager().create('cerrada')
+    session.close('closed_by_operator')
+    assert.throws(() => session.connectionTo({} as never), /ya está cerrada/)
 })
 
 test('requireValid cierra la sesión al agotar las llamadas', () => {
@@ -118,7 +132,7 @@ test('requireValid rechaza una sesión inactiva demasiado tiempo', async () => {
 test('una sesión con un trabajo en curso no se cierra por inactividad', async () => {
     const sessions = newManager({ sessionInactivityMs: 50 })
     const session = sessions.create('ejecuta algo largo')
-    const endWork = sessions.beginWork(session.id)
+    const endWork = session.beginWork()
     await sleep(80)
     assert.doesNotThrow(() => sessions.requireValid(session.token))
     endWork()
@@ -127,8 +141,10 @@ test('una sesión con un trabajo en curso no se cierra por inactividad', async (
 test('al terminar el trabajo la inactividad cuenta desde ese momento', async () => {
     const sessions = newManager({ sessionInactivityMs: 50 })
     const session = sessions.create('termina un comando largo')
-    const endWork = sessions.beginWork(session.id)
+    const endWork = session.beginWork()
     await sleep(80)
+    endWork()
+    // Llamar dos veces no descuenta otro trabajo.
     endWork()
     assert.doesNotThrow(() => sessions.requireValid(session.token))
     await sleep(80)

@@ -4,8 +4,8 @@
 
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js'
 import type { ServerNotification, ServerRequest } from '@modelcontextprotocol/sdk/types.js'
-import type { ApprovalBus, Decision } from '../approval-bus.ts'
-import type { SessionManager } from '../session-manager.ts'
+import type { Decision, PendingAction } from '../pending-action.ts'
+import type { Session } from '../session.ts'
 
 /** Datos extra que el SDK pasa a cada tool: progreso, señal de cancelación… */
 export type ToolExtra = RequestHandlerExtra<ServerRequest, ServerNotification>
@@ -18,37 +18,34 @@ export type ToolExtra = RequestHandlerExtra<ServerRequest, ServerNotification>
 export class HumanApproval {
     static readonly #PROGRESS_INTERVAL_MS = 15_000
 
-    readonly #approvals: ApprovalBus
-    readonly #sessions: SessionManager
     readonly #approvalTimeoutMs: number
 
-    constructor(approvals: ApprovalBus, sessions: SessionManager, approvalTimeoutMs: number) {
-        this.#approvals = approvals
-        this.#sessions = sessions
+    constructor(approvalTimeoutMs: number) {
         this.#approvalTimeoutMs = approvalTimeoutMs
     }
 
     /**
-     * Espera la decisión sobre un pendiente. Si el cliente abandona la llamada, el pendiente se
-     * deniega en lugar de quedarse esperando una respuesta que nadie leerá.
+     * Espera la decisión sobre una acción. Si el cliente abandona la llamada, la acción se deniega
+     * en lugar de quedarse esperando una respuesta que nadie leerá.
+     * @param session Sesión que no debe cerrarse por inactividad mientras tanto; `request_access` aún no tiene.
      */
-    async waitFor(itemId: string, extra: ToolExtra, label: string): Promise<Decision> {
+    async waitFor(action: PendingAction, session: Session | undefined, extra: ToolExtra, label: string): Promise<Decision> {
         // Abandonada antes de empezar a esperar: el evento «abort» ya no volverá a llegar.
         if (extra.signal.aborted) {
-            this.#approvals.resolve(itemId, 'denied')
+            action.deny()
             return 'denied'
         }
-        const stopProgress = this.#reportProgress(extra, `esperando aprobación humana: ${label}`, Math.round(this.#approvalTimeoutMs / 1000))
-        const endWork = this.#beginWork(this.#approvals.get(itemId)?.sessionId)
+        const stopProgress = HumanApproval.#reportProgress(extra, `esperando aprobación humana: ${label}`, Math.round(this.#approvalTimeoutMs / 1000))
+        const endWork = session?.beginWork()
         const onAbort = () => {
-            this.#approvals.resolve(itemId, 'denied')
+            action.deny()
         }
         extra.signal.addEventListener('abort', onAbort, { once: true })
         try {
-            return await this.#approvals.waitForDecision(itemId)
+            return await action.waitForDecision()
         } finally {
             stopProgress()
-            endWork()
+            endWork?.()
             extra.signal.removeEventListener('abort', onAbort)
         }
     }
@@ -56,32 +53,24 @@ export class HumanApproval {
     /**
      * Mantiene viva la llamada mientras dura un trabajo largo ya aprobado (conectar, ejecutar un
      * comando). El gateway no le pone tiempo límite a propósito: cuánto tarda es demasiado relativo.
-     * @param sessionId Sesión que no debe cerrarse por inactividad mientras tanto.
+     * @param session Sesión que no debe cerrarse por inactividad mientras tanto.
      */
-    async keepAliveWhile<T>(work: Promise<T>, extra: ToolExtra, message: string, sessionId: string): Promise<T> {
-        const stopProgress = this.#reportProgress(extra, message)
-        const endWork = this.#beginWork(sessionId)
+    async keepAliveWhile<T>(work: Promise<T>, extra: ToolExtra, message: string, session: Session | undefined): Promise<T> {
+        const stopProgress = HumanApproval.#reportProgress(extra, message)
+        const endWork = session?.beginWork()
         try {
             return await work
         } finally {
             stopProgress()
-            endWork()
+            endWork?.()
         }
-    }
-
-    /** Marca la sesión como ocupada; `request_access` aún no tiene sesión y no marca nada. */
-    #beginWork(sessionId: string | undefined): () => void {
-        if (!sessionId) {
-            return () => undefined
-        }
-        return this.#sessions.beginWork(sessionId)
     }
 
     /**
      * Envía una notificación de progreso cada cierto tiempo, si el cliente la ha pedido.
      * @returns Función que detiene los envíos.
      */
-    #reportProgress(extra: ToolExtra, message: string, total?: number): () => void {
+    static #reportProgress(extra: ToolExtra, message: string, total?: number): () => void {
         const progressToken = extra._meta?.progressToken
         if (progressToken === undefined) {
             return () => undefined

@@ -6,9 +6,8 @@ import type { IncomingMessage, Server as HttpServer } from 'node:http'
 import { WebSocketServer, WebSocket, type RawData } from 'ws'
 import type { ApprovalBus } from '../approval-bus.ts'
 import type { OriginGuard } from '../lib/origin-guard.ts'
-import { SessionManager } from '../session-manager.ts'
-import type { SshClient } from '../ssh/ssh-client.ts'
-import type { SshClientRegistry } from '../ssh/ssh-client-registry.ts'
+import type { SessionManager } from '../session-manager.ts'
+import type { ServerConnection } from '../ssh/server-connection.ts'
 
 /** Mensaje que manda el panel. */
 interface ClientMessage {
@@ -20,20 +19,19 @@ interface ClientMessage {
 }
 
 /**
- * Reenvía al panel los pendientes, las sesiones y los bytes de la terminal en vivo, y recibe lo que
- * la persona teclea en la terminal.
+ * Reenvía al panel las acciones, las sesiones y los bytes de la terminal en vivo, y recibe lo que
+ * la persona teclea en la terminal. Las acciones y las sesiones viajan con su `toJSON`, que deja
+ * fuera lo que el panel no debe ver (el token de la sesión).
  */
 export class WsServer {
     readonly #approvals: ApprovalBus
     readonly #sessions: SessionManager
-    readonly #sshClients: SshClientRegistry
     readonly #originGuard: OriginGuard
     #wss: WebSocketServer | null = null
 
-    constructor(approvals: ApprovalBus, sessions: SessionManager, sshClients: SshClientRegistry, originGuard: OriginGuard) {
+    constructor(approvals: ApprovalBus, sessions: SessionManager, originGuard: OriginGuard) {
         this.#approvals = approvals
         this.#sessions = sessions
-        this.#sshClients = sshClients
         this.#originGuard = originGuard
     }
 
@@ -46,41 +44,39 @@ export class WsServer {
             verifyClient: (info: { req: IncomingMessage }) => this.#originGuard.allows(info.req.headers),
         })
 
-        this.#approvals.on('pending:new', (item) => this.#broadcast('pending:new', item))
-        this.#approvals.on('pending:resolved', (item) => this.#broadcast('pending:resolved', item))
+        this.#approvals.on('pending:new', (action) => this.#broadcast('pending:new', action))
+        this.#approvals.on('pending:resolved', (action) => this.#broadcast('pending:resolved', action))
         // Resultado real de la ejecución, separado de la decisión humana.
-        this.#approvals.on('pending:updated', (item) => this.#broadcast('pending:updated', item))
-        this.#sessions.on('session:new', (session) => this.#broadcast('session:new', SessionManager.toPublic(session)))
-        this.#sessions.on('session:closed', (session) => this.#broadcast('session:closed', SessionManager.toPublic(session)))
+        this.#approvals.on('pending:updated', (action) => this.#broadcast('pending:updated', action))
+        this.#sessions.on('session:new', (session) => this.#broadcast('session:new', session))
+        this.#sessions.on('session:closed', (session) => this.#broadcast('session:closed', session))
         // P. ej. cuando connect_server elige el servidor y el panel tiene que mostrar el «@host».
-        this.#sessions.on('session:updated', (session) => this.#broadcast('session:updated', SessionManager.toPublic(session)))
-
-        this.#sshClients.on('created', (client) => this.#listenToClient(client))
+        this.#sessions.on('session:updated', (session) => this.#broadcast('session:updated', session))
+        this.#sessions.on('session:connection', (_session, connection) => this.#listenToConnection(connection))
 
         this.#wss.on('connection', (socket) => {
             // Quien se conecta ahora no ha visto los eventos anteriores: recibe el estado completo una vez.
+            const sessions = this.#sessions.list()
             WsServer.#send(socket, 'snapshot', {
                 pending: this.#approvals.list(),
-                sessions: this.#sessions.list().map(SessionManager.toPublic),
-                connections: this.#sshClients.listConnected().map((client) => ({
-                    sessionId: client.sessionId,
-                    host: client.hostName,
-                    waitingForSudo: client.waitingForSudo,
-                })),
+                sessions,
+                connections: sessions.flatMap(({ connection }) => connection?.connected
+                    ? [{ sessionId: connection.sessionId, host: connection.hostName, waitingForSudo: connection.waitingForSudo }]
+                    : []),
             })
             socket.on('message', (raw) => this.#onMessage(socket, raw))
         })
     }
 
     /** Reenvía al panel los bytes y los avisos de una conexión SSH. */
-    #listenToClient(client: SshClient): void {
-        const sessionId = client.sessionId
+    #listenToConnection(connection: ServerConnection): void {
+        const { sessionId } = connection
         // Solo cuando la terminal está abierta de verdad: si la conexión falla, el panel no muestra nada.
-        client.on('opened', () => this.#broadcast('terminal:opened', { sessionId, host: client.hostName }))
-        client.on('data', (chunk) => this.#broadcast('terminal:data', { sessionId, chunk }))
-        client.on('closed', () => this.#broadcast('terminal:closed', { sessionId }))
-        client.on('sudo-prompt', () => this.#broadcast('sudo:prompt', { sessionId, host: client.hostName }))
-        client.on('sudo-answered', () => this.#broadcast('sudo:answered', { sessionId }))
+        connection.on('opened', () => this.#broadcast('terminal:opened', { sessionId, host: connection.hostName }))
+        connection.on('data', (chunk) => this.#broadcast('terminal:data', { sessionId, chunk }))
+        connection.on('closed', () => this.#broadcast('terminal:closed', { sessionId }))
+        connection.on('sudo-prompt', () => this.#broadcast('sudo:prompt', { sessionId, host: connection.hostName }))
+        connection.on('sudo-answered', () => this.#broadcast('sudo:answered', { sessionId }))
     }
 
     #onMessage(socket: WebSocket, raw: RawData): void {
@@ -93,19 +89,19 @@ export class WsServer {
         if (!message.sessionId) {
             return
         }
-        const client = this.#sshClients.get(message.sessionId)
+        const connection = this.#sessions.get(message.sessionId)?.connection
 
         if (message.type === 'terminal:attach') {
             // Quien abre la terminal (o recarga el panel) ve lo que ya había, no una pantalla vacía.
-            if (client?.connected) {
-                WsServer.#send(socket, 'terminal:history', { sessionId: message.sessionId, data: client.history })
+            if (connection?.connected) {
+                WsServer.#send(socket, 'terminal:history', { sessionId: message.sessionId, data: connection.history })
             }
         } else if (message.type === 'terminal:input' && typeof message.data === 'string') {
-            client?.write(message.data)
+            connection?.write(message.data)
         } else if (message.type === 'terminal:resize' && typeof message.cols === 'number' && typeof message.rows === 'number') {
-            client?.resize(message.cols, message.rows)
+            connection?.resize(message.cols, message.rows)
         } else if (message.type === 'terminal:close') {
-            client?.disconnect()
+            connection?.disconnect()
         }
     }
 

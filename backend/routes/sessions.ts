@@ -3,35 +3,31 @@
  */
 
 import { Router } from 'express'
-import { SessionManager } from '../session-manager.ts'
-import type { SshClientRegistry } from '../ssh/ssh-client-registry.ts'
+import type { SessionManager } from '../session-manager.ts'
 
-/** Rutas de `/api/sessions`. */
+/** Rutas de `/api/sessions`. Las sesiones salen sin su token: su `toJSON` lo quita. */
 export class SessionRoutes {
     readonly #sessions: SessionManager
-    readonly #sshClients: SshClientRegistry
 
-    constructor(sessions: SessionManager, sshClients: SshClientRegistry) {
+    constructor(sessions: SessionManager) {
         this.#sessions = sessions
-        this.#sshClients = sshClients
     }
 
     router(): Router {
         const router = Router()
 
         router.get('/api/sessions', (_req, res) => {
-            res.json({ sessions: this.#sessions.list().map(SessionManager.toPublic) })
+            res.json({ sessions: this.#sessions.list() })
         })
 
         // La persona puede cerrar una sesión desde el panel, igual que la IA con close_session.
         router.post('/api/sessions/:id/close', (req, res) => {
-            this.#sshClients.get(req.params.id)?.disconnect()
-            const session = this.#sessions.close(req.params.id, 'closed_by_operator')
-            if (!session) {
+            const session = this.#sessions.get(req.params.id)
+            if (!session?.close('closed_by_operator')) {
                 res.status(404).json({ error: 'Sesión no encontrada o ya cerrada' })
                 return
             }
-            res.json({ session: SessionManager.toPublic(session) })
+            res.json({ session })
         })
 
         return router

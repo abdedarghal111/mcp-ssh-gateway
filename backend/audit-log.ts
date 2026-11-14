@@ -5,10 +5,21 @@
 import crypto from 'node:crypto'
 import Database from 'better-sqlite3'
 
+/** Tool MCP que originó la línea. */
+export type AuditAction =
+    | 'request_access'
+    | 'close_session'
+    | 'connect_server'
+    | 'disconnect_server'
+    | 'run_command'
+    | 'read_file'
+    | 'propose_file_edit'
+    | 'apply_file_edit'
+
 /** Una línea del registro. El token de sesión se guarda solo como hash. */
 export interface AuditEntry {
     sessionToken?: string
-    actionType: 'request_access' | 'read_file' | 'run_command' | 'propose_file_edit' | 'apply_file_edit'
+    actionType: AuditAction
     detail: string
     riskLevel?: string
     approved?: boolean
