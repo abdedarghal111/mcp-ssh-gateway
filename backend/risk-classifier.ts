@@ -21,17 +21,24 @@ export class RiskClassifier {
 
     /** Piden aprobación con una confirmación más visible en el panel. */
     static readonly #HIGH_RISK = [
-        /^\s*sudo\b/,
+        /(^|[;&|\n])\s*sudo\b/,
         /systemctl\s+(stop|restart|disable)\b/,
         /\bkill\s+(-9|-KILL)\b/,
         /git\s+push\s+.*--force/,
         /\brm\s+-\w*r\w*f?\w*\s+\/etc/,
     ]
 
-    /** Solo lectura o inspección, sin efectos secundarios. */
+    /** Solo lectura o inspección, sin efectos secundarios. `env` con argumentos puede ejecutar otro comando. */
     static readonly #READ_ONLY = [
-        /^\s*(ls|cat|pwd|whoami|ps|df|du|head|tail|grep|find|uname|id|date|echo|hostname|which|env)\b/,
+        /^\s*(ls|cat|pwd|whoami|ps|df|du|head|tail|grep|find|uname|id|date|echo|hostname|which)\b/,
+        /^\s*env\s*$/,
     ]
+
+    /** Lo que hace que un comando de lectura deje de serlo: redirecciones, sustituciones y las acciones de `find`. */
+    static readonly #SIDE_EFFECTS = [/>/, /`/, /[$<]\(/, /\s-(delete|exec|execdir|ok|okdir|fls|fprint\w*)\b/]
+
+    /** Redirecciones inofensivas, que no escriben en ningún archivo (`2>/dev/null`, `2>&1`). */
+    static readonly #HARMLESS_REDIRECTS = /\d?>\s*\/dev\/null\b|\d>&\d/g
 
     /** Se comparan con la ruta normalizada; sin `^` para atrapar también rutas relativas (`../../etc/x`). */
     static readonly #CRITICAL_FILES = [/(^|\/)etc\//, /sudoers/, /nginx\.conf$/, /(^|\/)boot\//, /(^|\/)\.ssh\//]
@@ -48,7 +55,7 @@ export class RiskClassifier {
         if (RiskClassifier.#matches(RiskClassifier.#HIGH_RISK, trimmed)) {
             return 'high'
         }
-        if (RiskClassifier.#matches(RiskClassifier.#READ_ONLY, trimmed)) {
+        if (RiskClassifier.#isReadOnly(trimmed)) {
             return 'low'
         }
         return 'medium'
@@ -86,6 +93,16 @@ export class RiskClassifier {
             }
         }
         return false
+    }
+
+    /** Indica si todos los comandos de la línea son de lectura y ninguno escribe ni ejecuta otra cosa. */
+    static #isReadOnly(command: string): boolean {
+        const line = command.replace(RiskClassifier.#HARMLESS_REDIRECTS, '')
+        if (RiskClassifier.#matches(RiskClassifier.#SIDE_EFFECTS, line)) {
+            return false
+        }
+        const segments = line.split(/[;&|\n]+/).filter((segment) => segment.trim())
+        return segments.length > 0 && segments.every((segment) => RiskClassifier.#matches(RiskClassifier.#READ_ONLY, segment))
     }
 
     static #matches(patterns: RegExp[], text: string): boolean {
