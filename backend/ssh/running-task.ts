@@ -8,7 +8,7 @@
 /** Error con el que termina una ejecución cancelada por la persona. */
 export class CancelledByOperatorError extends Error {
     constructor() {
-        super('El operador canceló esta ejecución desde el panel (se mandó Ctrl+C).')
+        super('El operador canceló esta ejecución (se mandó Ctrl+C).')
         this.name = 'CancelledByOperatorError'
     }
 }

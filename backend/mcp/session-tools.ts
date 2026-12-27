@@ -15,9 +15,9 @@ export class SessionTools extends ToolGroup {
             {
                 title: 'Solicitar acceso',
                 description:
-                    'Abre una sesión nueva. Requiere aprobación humana explícita. Si se aprueba, devuelve un session_token que hay que pasar al resto de las tools; cada sesión tiene su propia conexión al servidor, independiente de otras sesiones.',
+                    'Abre una sesión de trabajo: es el primer paso. Un operador humano lee el motivo y decide. Si la aprueba, devuelve un session_token, que hay que pasar como token al resto de los tools. Cada sesión tiene su propia conexión al servidor.',
                 inputSchema: {
-                    reason: z.string().describe('Por qué necesitas acceso al servidor remoto'),
+                    reason: z.string().describe('Qué vas a hacer y para qué, en concreto: «revisar por qué nginx devuelve 502», no «tareas varias»'),
                 },
             },
             async ({ reason }, extra) => {

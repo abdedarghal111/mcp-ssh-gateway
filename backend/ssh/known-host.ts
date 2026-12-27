@@ -12,7 +12,7 @@ export class HostKeyMismatchError extends Error {
         super(
             `La clave del servidor ${label} ha cambiado (se esperaba ${expected} y se recibió ${received}). `
             + 'Puede ser un servidor suplantado, así que no se ha enviado ninguna credencial. Si el cambio es '
-            + 'legítimo (servidor reinstalado), reinicia el gateway y vuelve a conectar.',
+            + 'legítimo (servidor reinstalado), el operador tiene que reiniciar el gateway antes de volver a conectar.',
         )
         this.name = 'HostKeyMismatchError'
     }

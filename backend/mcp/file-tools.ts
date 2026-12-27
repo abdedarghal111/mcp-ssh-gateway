@@ -16,7 +16,7 @@ export class FileTools extends ToolGroup {
             'read_file',
             {
                 title: 'Leer archivo remoto',
-                description: 'Lee un archivo del servidor remoto. Solo lectura, auto-aprobado.',
+                description: 'Lee un archivo de texto del servidor remoto. No espera aprobación, pero el operador ve qué archivo lees. Lee solo lo que necesite la tarea y pide permiso a quien te la ha dado antes de abrir archivos con secretos (.env, claves privadas).',
                 inputSchema: {
                     token: z.string(),
                     path: z.string(),
@@ -47,11 +47,11 @@ export class FileTools extends ToolGroup {
             {
                 title: 'Proponer edición de archivo',
                 description:
-                    'Genera un diff entre el contenido actual del archivo remoto y el nuevo contenido propuesto. No escribe nada todavía.',
+                    'Prepara la edición de un archivo que ya existe y devuelve su diff y un edit_id, sin escribir nada. Revisa el diff y, si es lo que querías, aplícalo con apply_file_edit.',
                 inputSchema: {
                     token: z.string(),
                     path: z.string(),
-                    new_content: z.string(),
+                    new_content: z.string().describe('Contenido completo del archivo tras la edición, no solo lo que cambia'),
                 },
             },
             async ({ token, path, new_content }, extra) => {
@@ -82,7 +82,7 @@ export class FileTools extends ToolGroup {
             'apply_file_edit',
             {
                 title: 'Aplicar edición de archivo',
-                description: 'Aplica un diff generado previamente con propose_file_edit. Requiere aprobación humana mostrando el diff completo.',
+                description: 'Escribe en el servidor una edición preparada con propose_file_edit. Un operador humano revisa el diff completo antes. Si la deniega con un motivo, prepara otra edición siguiendo lo que dice.',
                 inputSchema: {
                     token: z.string(),
                     edit_id: z.string(),

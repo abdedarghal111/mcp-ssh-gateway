@@ -16,7 +16,7 @@ export class ServerTools extends ToolGroup {
             {
                 title: 'Conectar al servidor',
                 description:
-                    'Pide conectar la sesión a un servidor remoto (host, puerto, usuario): este gateway no tiene un servidor preconfigurado, lo eliges tú aquí. Requiere aprobación humana explícita ANTES de intentar nada: el operador ve a qué servidor quieres ir y decide si te deja intentarlo, antes de que se pruebe ninguna clave o se pida ninguna contraseña. Si se aprueba y no hay ninguna clave guardada todavía (o la que había ya no sirve), se le pide al operador una contraseña por el panel (nunca a la IA). Hay que llamar a esto y que termine bien antes de poder usar run_command, read_file, propose_file_edit o apply_file_edit.',
+                    'Conecta la sesión con un servidor remoto por SSH. Hace falta antes de run_command, read_file, propose_file_edit y apply_file_edit. Usa el host y el usuario que te hayan indicado; si no los sabes, pregúntalos. Un operador humano aprueba la conexión antes de que se intente y se encarga de las credenciales: no pidas ni envíes contraseñas.',
                 inputSchema: {
                     token: z.string(),
                     host: z.string().describe('Nombre o IP del servidor remoto'),
