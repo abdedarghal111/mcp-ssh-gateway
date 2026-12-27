@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 12 472 138" fill="none" stroke="#64748b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- La IA y el servidor solo se conectan a través de la terminal en la que tú aceptas o rechazas. -->
+
+    <!-- Conexión: una línea horizontal que pasa por la terminal -->
+    <path d="M94 98H340"/>
+
+    <!-- IA, terminal y nube -->
+    <path d="M52 60V36"/>
+    <circle cx="52" cy="31" r="6" fill="#64748b" stroke="none"/>
+    <g fill="#0f172a">
+        <rect x="10" y="60" width="84" height="80" rx="20"/>
+        <rect x="146" y="32" width="136" height="108" rx="20"/>
+        <path d="M360 116A26 26 0 0 1 357 64.200A36 36 0 0 1 425 52A32 32 0 0 1 434 116Z"/>
+    </g>
+
+    <!-- Ojos y prompt de bash -->
+    <path d="M38 94V106M66 94V106" stroke="#fff" stroke-width="9"/>
+    <!-- Pantalla de la terminal -->
+    <rect x="159" y="45" width="110" height="65" rx="5" fill="#071a10" stroke="#3f8f63" stroke-width="3"/>
+    <path d="M210 69C207 61 188 61 188 70C188 81 211 74 211 85C211 95 191 95 187 86M199 56V99" stroke="#fff" stroke-width="5"/>
+    <path d="M222 92H242" stroke="#22c55e" stroke-width="5"/>
+
+    <!-- Aceptar y rechazar: dos botones pequeños en el marco -->
+    <rect x="182" y="119" width="29" height="14" rx="5" fill="#22c55e" stroke="none"/>
+    <rect x="217" y="119" width="29" height="14" rx="5" fill="#ef4444" stroke="none"/>
+    <path d="M192.500 126L195.500 129L200.500 123M228.500 123L234.500 129M234.500 123L228.500 129" stroke="#fff" stroke-width="2.500"/>
+
+    <!-- Servidor, de pie delante de la nube -->
+    <rect x="364" y="77" width="68" height="63" rx="9" fill="#0f172a"/>
+    <path d="M364 98H432M364 119H432"/>
+    <path d="M377 87.500H377.1M377 108.500H377.1M377 129.500H377.1" stroke="#22c55e" stroke-width="7"/>
+    <path d="M393 87.500H419M393 108.500H419M393 129.500H419" stroke="#fff"/>
+</svg>
