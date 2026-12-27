@@ -1,6 +1,6 @@
 <!--
-    Detalle de una sesión: su cabecera, el historial de acciones a la izquierda con lo que espera aprobación
-    debajo, aparte, y la terminal en vivo a la derecha.
+    Detalle de una sesión: su cabecera; a la izquierda, lo que espera aprobación y, debajo, el historial de
+    acciones; a la derecha, la terminal en vivo.
 -->
 
 <script lang="ts">
@@ -50,6 +50,19 @@
 
 <div class="tw:grid tw:gap-4 tw:lg:grid-cols-2">
     <div class="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
+        <!-- Encima del historial, para verlo y decidir sin bajar; en esta columna no mueve la terminal. -->
+        {#if waiting.length > 0}
+            <div class="tw:flex tw:items-baseline tw:justify-between">
+                <span class="gw-section-title">esperando tu aprobación</span>
+                <span class="tw:text-sm tw:text-gw-warn">◐ {waiting.length}</span>
+            </div>
+            {#each waiting as item (item.id)}
+                <div class="gw-panel-soft gw-glow tw:mb-2 tw:p-4">
+                    <LogEntry {store} {item} />
+                </div>
+            {/each}
+        {/if}
+
         <div class="tw:flex tw:items-baseline tw:justify-between">
             <span class="gw-section-title">historial</span>
             <span class="tw:text-sm tw:text-gw-text-dim">{history.length} acciones</span>
@@ -64,18 +77,6 @@
                 <p class="tw:mb-0 tw:text-sm tw:text-gw-text-dim">(sin actividad todavía en esta sesión)</p>
             {/each}
         </div>
-
-        {#if waiting.length > 0}
-            <div class="tw:mt-2 tw:flex tw:items-baseline tw:justify-between">
-                <span class="gw-section-title">esperando tu aprobación</span>
-                <span class="tw:text-sm tw:text-gw-warn">◐ {waiting.length}</span>
-            </div>
-            {#each waiting as item (item.id)}
-                <div class="gw-panel-soft gw-glow tw:p-4">
-                    <LogEntry {store} {item} />
-                </div>
-            {/each}
-        {/if}
     </div>
 
     <div class="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
