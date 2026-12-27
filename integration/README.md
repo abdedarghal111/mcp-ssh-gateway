@@ -5,8 +5,12 @@ Desktop o cualquier cliente MCP) se conecte a `mcp-gateway` y sepa cómo
 comportarse una vez conectado.
 
 - `mcp-config.example.json`: cómo registrar el servidor.
-- `SKILL.md`: cómo tiene que operar el agente una vez conectado (el orden
-  de las tools y, sobre todo, que TODO pasa por aprobación humana).
+- `SKILL.md`: cómo tiene que operar el agente una vez conectado (el orden de
+  los tools, cómo escribir comandos que se entiendan y qué hacer cuando se
+  los deniegas con un motivo).
+
+Antes de usarlo, lee el apartado [Seguridad](../README.md#seguridad) del
+README principal.
 
 ## 1. Registrar el servidor
 
@@ -57,9 +61,8 @@ aprobación se quedará esperando hasta caducar.
 
 ## 2. Que el agente conozca las normas de uso
 
-Un servidor MCP por sí solo no le explica al agente el ORDEN esperado de
-las tools ni que nada se ejecuta sin aprobación humana: eso es lo que
-resuelve `SKILL.md`. Para Claude Code, lo más directo es copiarlo en
+Al conectarse, el agente ya recibe las normas básicas. `SKILL.md` las reúne
+en una skill. Para Claude Code, lo más directo es copiarlo en
 `.claude/skills/mcp-gateway/SKILL.md` de tu proyecto (o del agente que lo
 vaya a usar) para que se cargue como skill invocable. También sirve como
 referencia para instruir a cualquier otro agente (pegarlo en el prompt de
