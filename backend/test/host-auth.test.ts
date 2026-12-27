@@ -8,7 +8,7 @@ import { ApprovalBus } from '../approval-bus.ts'
 import { HostAuth } from '../host-auth.ts'
 import { KnownHost } from '../ssh/known-host.ts'
 
-const fakeHost = new KnownHost({ host: 'example.invalid', port: 22, username: 'tester', privateKeyPath: '' })
+const fakeHost = new KnownHost({ host: 'example.invalid', port: 22, username: 'tester' }, '')
 
 /** Bus y `HostAuth` nuevos con una espera corta. */
 function setup(): { approvals: ApprovalBus; hostAuth: HostAuth } {

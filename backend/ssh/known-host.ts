@@ -1,16 +1,18 @@
 /**
- * @file Un servidor recordado: su dirección, la clave propia guardada para él y la huella de su clave pública.
+ * @file Un servidor en uso: su dirección, el fichero de su clave propia y la huella de su clave pública.
  */
 
 import crypto from 'node:crypto'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 
-/** La clave del servidor no es la que se guardó: puede ser un impostor y no se le envía nada. */
+/** La clave del servidor no es la que se vio antes: puede ser un impostor y no se le envía nada. */
 export class HostKeyMismatchError extends Error {
     constructor(label: string, expected: string, received: string) {
         super(
             `La clave del servidor ${label} ha cambiado (se esperaba ${expected} y se recibió ${received}). `
             + 'Puede ser un servidor suplantado, así que no se ha enviado ninguna credencial. Si el cambio es '
-            + 'legítimo (servidor reinstalado), borra su "hostKey" de data/hosts-cache.json y vuelve a conectar.',
+            + 'legítimo (servidor reinstalado), reinicia el gateway y vuelve a conectar.',
         )
         this.name = 'HostKeyMismatchError'
     }
@@ -23,37 +25,27 @@ export interface HostAddress {
     username: string
 }
 
-/** Lo que se guarda de cada servidor en `data/hosts-cache.json`. */
-export interface KnownHostData extends HostAddress {
-    /** Clave privada guardada para este servidor; vacía si aún no hay ninguna. */
-    privateKeyPath: string
-    /** Huella de la clave del servidor vista en la primera conexión; falta si nunca se ha conectado. */
-    hostKey?: string
-}
-
 /**
- * Servidor recordado. Cada cambio avisa a quien lo guarda, así nadie tiene que acordarse de
- * actualizar la caché a mano.
+ * Servidor al que se conecta el gateway. En disco solo puede tener su clave SSH, cuyo nombre sale de
+ * la dirección; la huella vive en memoria y se olvida al apagar.
  */
 export class KnownHost implements HostAddress {
     readonly host: string
     readonly port: number
     readonly username: string
-    #privateKeyPath: string
+    /** Fichero de la clave propia de este servidor, exista ya o no. */
+    readonly keyPath: string
     #hostKey: string | undefined
-    readonly #onChange: () => void
 
-    /** @param onChange Se llama tras cada cambio, para guardarlo. */
-    constructor(data: KnownHostData, onChange: () => void = () => undefined) {
-        this.host = data.host
-        this.port = data.port
-        this.username = data.username
-        this.#privateKeyPath = data.privateKeyPath ?? ''
-        this.#hostKey = data.hostKey
-        this.#onChange = onChange
+    /** @param keysDir Carpeta de las claves SSH generadas. */
+    constructor(address: HostAddress, keysDir: string) {
+        this.host = address.host
+        this.port = address.port
+        this.username = address.username
+        this.keyPath = path.join(keysDir, `${this.label.replace(/[^a-zA-Z0-9._-]/g, '_')}.key`)
     }
 
-    /** Etiqueta legible de un servidor: `usuario@host:puerto`. También es su clave en la caché. */
+    /** Etiqueta legible de un servidor: `usuario@host:puerto`. */
     static label(address: HostAddress): string {
         return `${address.username}@${address.host}:${address.port}`
     }
@@ -67,29 +59,23 @@ export class KnownHost implements HostAddress {
         return KnownHost.label(this)
     }
 
-    get privateKeyPath(): string {
-        return this.#privateKeyPath
+    /** Si ya hay una clave guardada para no pedir la contraseña. */
+    get hasKey(): boolean {
+        return existsSync(this.keyPath)
     }
 
     get hostKey(): string | undefined {
         return this.#hostKey
     }
 
-    /** Guarda la clave propia generada para no volver a pedir la contraseña. */
-    setPrivateKey(privateKeyPath: string): void {
-        this.#privateKeyPath = privateKeyPath
-        this.#onChange()
-    }
-
-    /** Fija la huella que se exigirá en las conexiones siguientes. */
+    /** Fija la huella que se exigirá en las conexiones siguientes, hasta que se apague el gateway. */
     pinHostKey(fingerprint: string): void {
         this.#hostKey = fingerprint
-        this.#onChange()
     }
 
     /**
-     * Comprueba la clave que presenta el servidor antes de autenticarse: se confía en la primera y
-     * se exige la misma después. Así ninguna credencial llega a un servidor distinto.
+     * Comprueba la clave que presenta el servidor antes de autenticarse: se confía en la primera que
+     * se ve tras arrancar y se exige la misma después.
      * @returns `null` si se acepta, o el error que explica el rechazo.
      */
     verifyHostKey(key: Buffer): HostKeyMismatchError | null {
@@ -102,16 +88,5 @@ export class KnownHost implements HostAddress {
             return null
         }
         return new HostKeyMismatchError(this.label, this.#hostKey, received)
-    }
-
-    /** Datos que se guardan en disco. */
-    toJSON(): KnownHostData {
-        return {
-            host: this.host,
-            port: this.port,
-            username: this.username,
-            privateKeyPath: this.#privateKeyPath,
-            hostKey: this.#hostKey,
-        }
     }
 }

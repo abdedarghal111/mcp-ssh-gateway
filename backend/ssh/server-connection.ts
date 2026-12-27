@@ -4,8 +4,6 @@
 
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import type { HostAuth } from '../host-auth.ts'
 import { ErrorMessage } from '../lib/error-message.ts'
 import { CommandRunner } from './command-runner.ts'
@@ -209,14 +207,14 @@ export class ServerConnection extends EventEmitter<ServerConnectionEvents> {
      * @returns El detalle real de lo que se probó, que verán la persona y la IA; vacío si funcionó.
      */
     async #tryStoredKey(): Promise<string> {
-        const keyPath = this.host.privateKeyPath
-        if (!keyPath) {
-            return 'Todavía no hay ninguna clave guardada en la caché para este servidor.'
+        const { keyPath } = this.host
+        if (!this.host.hasKey) {
+            return 'Todavía no hay ninguna clave guardada para este servidor.'
         }
-        let keyFileExists = false
+        let keyWasRead = false
         try {
-            const privateKey = readFileSync(ServerConnection.#expandHome(keyPath))
-            keyFileExists = true
+            const privateKey = readFileSync(keyPath)
+            keyWasRead = true
             this.#pendingLink = await SshLink.open(this.host, { privateKey })
             this.#authMethod = 'key'
             return ''
@@ -225,12 +223,12 @@ export class ServerConnection extends EventEmitter<ServerConnectionEvents> {
             if (err instanceof HostKeyMismatchError) {
                 throw err
             }
-            // Distingue «no había clave» de «el servidor la rechazó»: la IA y la persona necesitan saberlo.
-            this.#keyFoundButRejected = keyFileExists
-            if (keyFileExists) {
+            // Distingue «no se pudo leer» de «el servidor la rechazó»: la IA y la persona necesitan saberlo.
+            this.#keyFoundButRejected = keyWasRead
+            if (keyWasRead) {
                 return `Se probó la clave "${keyPath}" y el servidor la rechazó (${ErrorMessage.of(err)}).`
             }
-            return `No hay ninguna clave configurada en "${keyPath}" (el archivo no existe o no se pudo leer: ${ErrorMessage.of(err)}).`
+            return `No se pudo leer la clave "${keyPath}" (${ErrorMessage.of(err)}).`
         }
     }
 
@@ -299,9 +297,5 @@ export class ServerConnection extends EventEmitter<ServerConnectionEvents> {
         // Sin cerrar el enlace, la conexión TCP quedaría viva y huérfana aunque la terminal se haya cerrado.
         link.close()
         this.emit('closed')
-    }
-
-    static #expandHome(filePath: string): string {
-        return filePath.startsWith('~') ? path.join(os.homedir(), filePath.slice(1)) : filePath
     }
 }

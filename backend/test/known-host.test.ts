@@ -1,11 +1,11 @@
 /**
  * @file Tests de `KnownHost` y `HostCache`: se confía en la primera clave del servidor, se rechaza una
- * distinta después y cada cambio queda guardado en disco.
+ * distinta después y, al reiniciar, solo queda la clave SSH guardada.
  */
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { HostCache } from '../host-cache.ts'
@@ -13,10 +13,9 @@ import { HostKeyMismatchError, KnownHost } from '../ssh/known-host.ts'
 
 const ADDRESS = { host: 'servidor', port: 22, username: 'user' }
 
-/** Caché nueva en una carpeta temporal propia de cada prueba. */
-function newCache(): { cache: HostCache; filePath: string } {
-    const filePath = path.join(mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-test-')), 'hosts-cache.json')
-    return { cache: new HostCache(filePath), filePath }
+/** Carpeta de claves temporal propia de cada prueba. */
+function newKeysDir(): string {
+    return mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-test-'))
 }
 
 test('fingerprint usa el formato de OpenSSH', () => {
@@ -24,27 +23,20 @@ test('fingerprint usa el formato de OpenSSH', () => {
 })
 
 test('label es usuario@host:puerto', () => {
-    assert.equal(new KnownHost({ ...ADDRESS, privateKeyPath: '' }).label, 'user@servidor:22')
+    assert.equal(new KnownHost(ADDRESS, '').label, 'user@servidor:22')
 })
 
-test('la primera clave se acepta y se guarda en la caché', () => {
-    const { cache, filePath } = newCache()
-    const known = cache.getOrCreate(ADDRESS)
+test('la primera clave se acepta y la comparten las sesiones siguientes', () => {
+    const cache = new HostCache(newKeysDir())
     const key = Buffer.from('clave-del-servidor')
 
-    assert.equal(known.verifyHostKey(key), null)
-    assert.equal(known.hostKey, KnownHost.fingerprint(key))
-    assert.match(readFileSync(filePath, 'utf8'), /"hostKey": "SHA256:/)
-})
-
-test('la misma clave se acepta en las conexiones siguientes', () => {
-    const known = newCache().cache.getOrCreate(ADDRESS)
-    known.verifyHostKey(Buffer.from('clave-del-servidor'))
-    assert.equal(known.verifyHostKey(Buffer.from('clave-del-servidor')), null)
+    assert.equal(cache.getOrCreate(ADDRESS).verifyHostKey(key), null)
+    assert.equal(cache.getOrCreate(ADDRESS).hostKey, KnownHost.fingerprint(key))
+    assert.equal(cache.getOrCreate(ADDRESS).verifyHostKey(key), null)
 })
 
 test('una clave distinta se rechaza con un error que explica qué hacer', () => {
-    const known = newCache().cache.getOrCreate(ADDRESS)
+    const known = new HostCache(newKeysDir()).getOrCreate(ADDRESS)
     known.verifyHostKey(Buffer.from('clave-original'))
 
     const error = known.verifyHostKey(Buffer.from('clave-impostora'))
@@ -53,13 +45,19 @@ test('una clave distinta se rechaza con un error que explica qué hacer', () => 
     assert.equal(known.hostKey, KnownHost.fingerprint(Buffer.from('clave-original')))
 })
 
-test('la clave propia y la huella sobreviven a releer la caché', () => {
-    const { cache, filePath } = newCache()
-    const known = cache.getOrCreate(ADDRESS)
-    known.setPrivateKey('/claves/servidor.key')
-    known.pinHostKey('SHA256:huella')
+test('usar un servidor no escribe nada en disco y al reiniciar se olvida', () => {
+    const keysDir = newKeysDir()
+    new HostCache(keysDir).getOrCreate(ADDRESS).verifyHostKey(Buffer.from('clave-del-servidor'))
 
-    const reread = new HostCache(filePath).getOrCreate(ADDRESS)
-    assert.equal(reread.privateKeyPath, '/claves/servidor.key')
-    assert.equal(reread.hostKey, 'SHA256:huella')
+    assert.deepEqual(readdirSync(keysDir), [])
+    assert.equal(new HostCache(keysDir).getOrCreate(ADDRESS).hostKey, undefined)
+})
+
+test('la clave SSH guardada se encuentra por la dirección, también tras reiniciar', () => {
+    const keysDir = newKeysDir()
+    assert.equal(new HostCache(keysDir).getOrCreate(ADDRESS).hasKey, false)
+
+    writeFileSync(path.join(keysDir, 'user_servidor_22.key'), 'clave')
+    assert.equal(new HostCache(keysDir).getOrCreate(ADDRESS).hasKey, true)
+    assert.equal(new HostCache(keysDir).getOrCreate({ ...ADDRESS, username: 'otro' }).hasKey, false)
 })

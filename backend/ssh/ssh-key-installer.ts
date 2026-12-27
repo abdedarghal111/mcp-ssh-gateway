@@ -3,7 +3,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { ApprovalBus } from '../approval-bus.ts'
 import { ErrorMessage } from '../lib/error-message.ts'
@@ -18,21 +18,18 @@ import { SshLink } from './ssh-link.ts'
  */
 export class SshKeyInstaller {
     readonly #approvals: ApprovalBus
-    readonly #keysDir: string
 
-    /** @param keysDir Carpeta de las claves generadas; vive en `data/` porque las genera el gateway. */
-    constructor(approvals: ApprovalBus, keysDir: string) {
+    constructor(approvals: ApprovalBus) {
         this.#approvals = approvals
-        this.#keysDir = keysDir
     }
 
     /**
-     * Genera la clave en local, la añade a `authorized_keys` del servidor y la guarda en el servidor recordado.
+     * Genera la clave en local y la añade a `authorized_keys` del servidor.
      * @param task Ejecución en curso de la conexión, para poder cancelar la instalación desde el panel.
      */
     async install(sessionId: string, host: KnownHost, password: string, task: RunningTask): Promise<void> {
-        mkdirSync(this.#keysDir, { recursive: true })
-        const keyPath = path.join(this.#keysDir, `${SshKeyInstaller.#sanitize(host.label)}.key`)
+        const { keyPath } = host
+        mkdirSync(path.dirname(keyPath), { recursive: true })
         const keygenCommand = `ssh-keygen -t ed25519 -f ${keyPath} -N "" -C mcp-gateway`
 
         const action = this.#approvals.createApproved({
@@ -59,9 +56,11 @@ export class SshKeyInstaller {
 
             action.attachOutcome({ output: `${steps}\n(ejecutando en ${host.username}@${host.host}...)`, final: false })
             await SshKeyInstaller.#runRemote(host, password, remoteCommand, action.id, task)
-            host.setPrivateKey(keyPath)
             action.attachOutcome({ output: `${steps}\n(exit 0: clave instalada, la próxima conexión ya no pedirá contraseña)` })
         } catch (err) {
+            // Que exista el fichero significa que hay clave guardada: si no se instaló, no debe quedar.
+            rmSync(keyPath, { force: true })
+            rmSync(`${keyPath}.pub`, { force: true })
             action.attachOutcome({ error: ErrorMessage.of(err) })
             throw err
         }
@@ -87,9 +86,5 @@ export class SshKeyInstaller {
             task.finish()
             link.close()
         }
-    }
-
-    static #sanitize(text: string): string {
-        return text.replace(/[^a-zA-Z0-9._-]/g, '_')
     }
 }

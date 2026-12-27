@@ -10,13 +10,14 @@ Intermediario con aprobación humana entre un agente de IA (cliente MCP) y un se
   2. El tool clasifica el riesgo (`RiskClassifier`) y pasa por `GatedAction`, que crea la `PendingAction` en `ApprovalBus` (que la emite como evento).
   3. El panel la recibe por WebSocket en `/ws` y la persona la resuelve por REST en `/api`.
   4. Si se aprueba, la `ServerConnection` de la sesión la ejecuta y el resultado vuelve a la acción y a la IA.
+- Todo vive en memoria y se pierde al apagar: en disco solo se guardan las claves SSH generadas (`data/generated_keys/`).
 - Mapa de `backend/`:
   - `server.ts`: la raíz de composición, que crea las instancias, las conecta y arranca los transportes, las rutas y el frontend.
   - `mcp/`: `McpServerFactory` y los tools que ve la IA, agrupados en clases que heredan de `ToolGroup` (`SessionTools`, `ServerTools`, `CommandTools`, `FileTools`); `GatedAction` (aprobar, ejecutar y resultado), `HumanApproval` (espera con progreso) y `ToolResult`.
   - `pending-action.ts`: `PendingAction`, una acción con su decisión, su espera, el motivo de la denegación y su resultado; `approval-bus.ts`: `ApprovalBus`, que las reúne y reenvía sus cambios.
   - `session.ts`: `Session`, una sesión de acceso con su token, sus límites, sus comandos aprobados «siempre» y su conexión; `session-manager.ts`: `SessionManager`, que las reúne y vigila su caducidad.
-  - `ssh/`: `ServerConnection` (la fachada de una conexión), hecha de `SshLink` (enlace autenticado), `Terminal` (PTY compartido, con `TerminalHistory` y `SudoWatcher`), `CommandRunner` (cola y marcadores, con `ShellCommand`) y `RemoteFiles` (SFTP); además `KnownHost` (servidor recordado y su huella: se confía en la primera), `SshKeyInstaller` y `RunningTask`.
-  - `host-auth.ts`, `host-cache.ts`: contraseñas pedidas al operador y servidores recordados.
+  - `ssh/`: `ServerConnection` (la fachada de una conexión), hecha de `SshLink` (enlace autenticado), `Terminal` (PTY compartido, con `TerminalHistory` y `SudoWatcher`), `CommandRunner` (cola y marcadores, con `ShellCommand`) y `RemoteFiles` (SFTP); además `KnownHost` (servidor en uso, el fichero de su clave y su huella: se confía en la primera desde el arranque), `SshKeyInstaller` y `RunningTask`.
+  - `host-auth.ts`, `host-cache.ts`: contraseñas pedidas al operador y servidores usados desde el arranque.
   - `risk-classifier.ts`, `diff-engine.ts`, `config.ts`: riesgo, ediciones y configuración.
   - `transports/`: stdio, MCP por HTTP y WebSocket; `routes/`: la API REST del panel; `lib/`: utilidades, como `OriginGuard`, que rechaza las peticiones de otras webs.
   - `test/`: los tests de `node --test`; `test/integration/`, los que van contra el servidor SSH de Docker de `test-server/`.

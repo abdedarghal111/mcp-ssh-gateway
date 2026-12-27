@@ -27,14 +27,14 @@ import { StdioTransport } from './transports/stdio.ts'
 import { WsServer } from './transports/ws-server.ts'
 
 const rootDir = path.resolve(import.meta.dirname, '..')
-// `data/` guarda el estado que genera el propio gateway: la caché de servidores y las claves.
-const dataDir = path.join(rootDir, 'data')
+// Lo único que el gateway guarda en disco: las claves SSH que genera. Todo lo demás vive en memoria.
+const keysDir = path.join(rootDir, 'data', 'generated_keys')
 
 const config = Config.fromEnv()
 const approvals = new ApprovalBus(config.approvalTimeoutMs)
-const hostCache = new HostCache(path.join(dataDir, 'hosts-cache.json'))
+const hostCache = new HostCache(keysDir)
 const hostAuth = new HostAuth(approvals)
-const keyInstaller = new SshKeyInstaller(approvals, path.join(dataDir, 'generated_keys'))
+const keyInstaller = new SshKeyInstaller(approvals)
 const sessions = new SessionManager(config, (sessionId, host) => new ServerConnection(sessionId, host, hostAuth, keyInstaller))
 const diffs = new DiffEngine()
 const originGuard = new OriginGuard(config.host)

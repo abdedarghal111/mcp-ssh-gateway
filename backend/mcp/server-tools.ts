@@ -45,7 +45,7 @@ export class ServerTools extends ToolGroup {
                         session,
                         host: label,
                         detail: `La IA quiere conectarse a ${label}.${
-                            known.privateKeyPath
+                            known.hasKey
                                 ? ' Hay una clave guardada de un intento anterior: se prueba primero, sin pedir nada.'
                                 : ' Todavía no hay ninguna clave guardada para este servidor: si se aprueba, se te pedirá la contraseña.'
                         }`,
@@ -116,7 +116,7 @@ export class ServerTools extends ToolGroup {
     static #describeConnection(connection: ServerConnection): string {
         const label = connection.hostName
         if (connection.authMethod === 'key') {
-            return `Conectado a ${label} usando la clave SSH ya guardada en la caché: no hizo falta pedir nada.`
+            return `Conectado a ${label} usando la clave SSH ya guardada: no hizo falta pedir nada.`
         }
         const reason = connection.keyFoundButRejected
             ? 'había una clave guardada de un intento anterior pero el servidor la rechazó.'

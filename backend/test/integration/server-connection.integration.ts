@@ -23,7 +23,7 @@ import { TestSshServer } from './test-ssh-server.ts'
 /** Cómo responde la «persona» cuando se pide la contraseña SSH. */
 type Answer = 'password' | 'password-and-key' | 'nothing'
 
-/** Piezas nuevas para cada prueba, con su propia caché y carpeta de claves. */
+/** Piezas nuevas para cada prueba, con su propia carpeta de claves. */
 class Fixture {
     readonly approvals = new ApprovalBus(10_000)
     readonly hostAuth = new HostAuth(this.approvals)
@@ -33,9 +33,9 @@ class Fixture {
     /** Veces que se ha pedido la contraseña por el panel. */
     passwordRequests = 0
 
-    constructor(server: TestSshServer, answer: Answer, dataDir = mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-it-'))) {
-        this.hostCache = new HostCache(path.join(dataDir, 'hosts-cache.json'))
-        this.installer = new SshKeyInstaller(this.approvals, path.join(dataDir, 'keys'))
+    constructor(server: TestSshServer, answer: Answer, keysDir = mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-it-'))) {
+        this.hostCache = new HostCache(keysDir)
+        this.installer = new SshKeyInstaller(this.approvals)
         this.profile = this.hostCache.getOrCreate({ host: server.host, port: server.port, username: TestSshServer.USERNAME })
         this.approvals.on('pending:new', (action) => {
             if (action.type !== 'ssh_connect') {
@@ -74,7 +74,7 @@ describe('ServerConnection contra un servidor SSH real', { skip: docker ? false 
         server.stop()
     })
 
-    test('conecta con la contraseña del panel y guarda la huella del servidor', async () => {
+    test('conecta con la contraseña del panel y recuerda la huella del servidor', async () => {
         const fixture = new Fixture(server, 'password')
         const client = await fixture.connected()
         try {
@@ -90,14 +90,14 @@ describe('ServerConnection contra un servidor SSH real', { skip: docker ? false 
     })
 
     test('con «guardar clave» la siguiente conexión entra con la clave sin pedir nada', async () => {
-        const dataDir = mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-it-'))
-        const first = new Fixture(server, 'password-and-key', dataDir)
+        const keysDir = mkdtempSync(path.join(os.tmpdir(), 'mcp-gateway-it-'))
+        const first = new Fixture(server, 'password-and-key', keysDir)
         const client = await first.connected()
         assert.equal(client.keyJustInstalled, true)
         client.disconnect()
 
-        // Misma carpeta de datos: la caché ya tiene la clave y la huella.
-        const second = new Fixture(server, 'nothing', dataDir)
+        // Misma carpeta de claves, como al reiniciar el gateway: la clave ya está.
+        const second = new Fixture(server, 'nothing', keysDir)
         const again = await second.connected()
         try {
             assert.equal(again.authMethod, 'key')
