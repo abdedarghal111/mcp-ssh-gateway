@@ -27,7 +27,11 @@
             ◐ sudo pide la contraseña: escríbela en la terminal y pulsa intro (la IA no la ve)
         </div>
     {/if}
-    <div class="terminal-box" bind:this={container}></div>
+    <!-- El marco va aparte: xterm cuenta las filas con la altura de su caja y, si incluyera el padding y el borde,
+         pintaría una de más, que saldría recortada. -->
+    <div class="terminal-box">
+        <div class="tw:h-full tw:overflow-hidden" bind:this={container}></div>
+    </div>
     <p class="tw:mb-0 tw:text-sm tw:italic tw:text-gw-text-dim">
         lo que escribas aquí va directamente a la sesión SSH real: útil para contraseñas de sudo, verificación de host
         key, 2FA o cualquier prompt que el gateway no sepa manejar solo.
@@ -39,7 +43,6 @@
         box-sizing: border-box;
         width: 100%;
         height: 320px;
-        overflow: hidden;
         padding: 0.5rem;
         border: 1px solid var(--gw-border);
         background: var(--gw-log-bg);
