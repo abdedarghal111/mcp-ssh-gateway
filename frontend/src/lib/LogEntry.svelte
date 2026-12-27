@@ -147,7 +147,7 @@
 
 <!-- Con altura máxima y su propio scroll, para que un diff largo no aleje los botones. -->
 {#snippet diff(text: string)}
-    <pre class="gw-panel-soft tw:mt-2 tw:mb-0 tw:max-h-[35vh] tw:overflow-auto tw:p-2 tw:text-sm">{#each text.split('\n') as line}<span
+    <pre class="gw-panel-soft tw:mt-2 tw:mb-0 tw:max-h-[15vh] tw:lg:max-h-[35vh] tw:overflow-auto tw:p-2 tw:text-sm">{#each text.split('\n') as line}<span
                 class={diffLineClass(line)}>{line}
 </span>{/each}</pre>
 {/snippet}

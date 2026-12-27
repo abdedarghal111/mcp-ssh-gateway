@@ -23,20 +23,20 @@
     let isClosed = $derived(session.status === 'closed')
     let log: HTMLDivElement | undefined = $state()
 
-    // Baja al final del historial cada vez que cambia el número de acciones.
+    // Baja al final del historial cuando cambia el número de acciones o de pendientes, que le quitan altura.
     $effect(() => {
-        const count = history.length
+        const count = history.length + waiting.length
         if (log && count > 0) {
             log.scrollTop = log.scrollHeight
         }
     })
 </script>
 
-<button class="btn btn-link tw:mb-4 tw:p-0 tw:text-gw-text-dim tw:no-underline" onclick={() => store.openSession(null)}>
+<button class="btn btn-link tw:mb-2 tw:self-start tw:p-0 tw:text-gw-text-dim tw:no-underline" onclick={() => store.openSession(null)}>
     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i> volver a sesiones
 </button>
 
-<div class="gw-panel tw:mb-4 tw:flex tw:flex-wrap tw:items-center tw:gap-4 tw:p-4">
+<div class="gw-panel tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:px-4 tw:py-2">
     <SessionSummary {session} status={store.statusOf(session)} />
     <div class="tw:flex tw:gap-2">
         <button class="btn btn-outline-secondary btn-sm" disabled={!isConnected} onclick={() => terminal.close()}>
@@ -48,26 +48,30 @@
     </div>
 </div>
 
-<div class="tw:grid tw:gap-4 tw:lg:grid-cols-2">
-    <div class="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
+<!-- Llena lo que queda de la ventana: dos columnas o, en pantallas estrechas, dos filas. -->
+<div class="tw:grid tw:min-h-0 tw:flex-1 tw:grid-rows-[minmax(0,3fr)_minmax(0,2fr)] tw:gap-4 tw:lg:grid-cols-2 tw:lg:grid-rows-1">
+    <div class="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-col tw:gap-2">
         <!-- Encima del historial, para verlo y decidir sin bajar; en esta columna no mueve la terminal. -->
         {#if waiting.length > 0}
             <div class="tw:flex tw:items-baseline tw:justify-between">
                 <span class="gw-section-title">esperando tu aprobación</span>
                 <span class="tw:text-sm tw:text-gw-warn">◐ {waiting.length}</span>
             </div>
-            {#each waiting as item (item.id)}
-                <div class="gw-panel-soft gw-glow tw:mb-2 tw:p-4">
-                    <LogEntry {store} {item} />
-                </div>
-            {/each}
+            <div class="tw:flex tw:min-h-0 tw:flex-col tw:gap-2 tw:overflow-y-auto">
+                {#each waiting as item (item.id)}
+                    <div class="gw-panel-soft gw-glow tw:shrink-0 tw:p-3">
+                        <LogEntry {store} {item} />
+                    </div>
+                {/each}
+            </div>
         {/if}
 
-        <div class="tw:flex tw:items-baseline tw:justify-between">
+        <!-- En pantallas estrechas no caben los dos: mientras algo espera, el historial le deja su sitio. -->
+        <div class={['tw:flex tw:items-baseline tw:justify-between', waiting.length > 0 && 'tw:max-lg:hidden']}>
             <span class="gw-section-title">historial</span>
             <span class="tw:text-sm tw:text-gw-text-dim">{history.length} acciones</span>
         </div>
-        <div class="gw-log" bind:this={log}>
+        <div class={['gw-log tw:min-h-12 tw:flex-1', waiting.length > 0 && 'tw:max-lg:hidden']} bind:this={log}>
             <!-- Cada acción ya decidida es una tarjeta propia; si acabó mal, con el borde en rojo. -->
             {#each history as item (item.id)}
                 <div class={['gw-panel tw:p-3', PendingState.isFailure(item) && 'tw:border-gw-danger']}>
@@ -79,7 +83,7 @@
         </div>
     </div>
 
-    <div class="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
+    <div class="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-col tw:gap-2">
         <span class="gw-section-title">terminal</span>
         {#if isClosed}
             <div class="gw-panel-soft tw:p-2 tw:text-sm tw:text-gw-text-dim">
@@ -87,7 +91,7 @@
                 sigue disponible mientras el gateway no se reinicie.
             </div>
         {:else if isConnected}
-            <div class="gw-panel tw:p-2">
+            <div class="gw-panel tw:min-h-0 tw:flex-1 tw:p-2">
                 <LiveTerminal feed={terminal} />
             </div>
         {:else}

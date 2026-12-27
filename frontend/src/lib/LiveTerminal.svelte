@@ -15,7 +15,7 @@
     })
 </script>
 
-<div class="tw:flex tw:w-full tw:flex-col tw:gap-2">
+<div class="tw:flex tw:h-full tw:w-full tw:flex-col tw:gap-2">
     <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <span class="tw:text-sm tw:text-gw-text-dim">terminal en vivo</span>
         <button class="btn btn-outline-gw-danger btn-sm tw:ml-auto" onclick={() => feed.close()}>
@@ -32,7 +32,7 @@
     <div class="terminal-box">
         <div class="tw:h-full tw:overflow-hidden" bind:this={container}></div>
     </div>
-    <p class="tw:mb-0 tw:text-sm tw:italic tw:text-gw-text-dim">
+    <p class="tw:mb-0 tw:max-lg:hidden tw:text-sm tw:italic tw:text-gw-text-dim">
         lo que escribas aquí va directamente a la sesión SSH real: útil para contraseñas de sudo, verificación de host
         key, 2FA o cualquier prompt que el gateway no sepa manejar solo.
     </p>
@@ -40,9 +40,8 @@
 
 <style>
     .terminal-box {
-        box-sizing: border-box;
-        width: 100%;
-        height: 320px;
+        flex: 1;
+        min-height: 0;
         padding: 0.5rem;
         border: 1px solid var(--gw-border);
         background: var(--gw-log-bg);
