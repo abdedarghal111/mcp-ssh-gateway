@@ -4,7 +4,6 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { ApprovalBus } from '../approval-bus.ts'
-import type { AuditLog } from '../audit-log.ts'
 import type { Config } from '../config.ts'
 import type { DiffEngine } from '../diff-engine.ts'
 import type { HostCache } from '../host-cache.ts'
@@ -21,7 +20,6 @@ export interface ToolDeps {
     sessions: SessionManager
     hostCache: HostCache
     diffs: DiffEngine
-    audit: AuditLog
 }
 
 /**

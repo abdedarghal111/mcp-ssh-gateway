@@ -11,7 +11,6 @@ export interface ConfigOptions {
     sessionMaxCalls: number
     sessionInactivityMs: number
     approvalTimeoutMs: number
-    auditDbPath: string
 }
 
 /** Configuración inmutable del gateway. */
@@ -23,7 +22,6 @@ export class Config implements ConfigOptions {
         sessionMaxCalls: 50,
         sessionInactivityMs: 10 * 60_000,
         approvalTimeoutMs: 5 * 60_000,
-        auditDbPath: './audit.db',
     }
 
     readonly host: string
@@ -32,7 +30,6 @@ export class Config implements ConfigOptions {
     readonly sessionMaxCalls: number
     readonly sessionInactivityMs: number
     readonly approvalTimeoutMs: number
-    readonly auditDbPath: string
 
     constructor(options: Partial<ConfigOptions> = {}) {
         const defaults = Config.DEFAULTS
@@ -42,7 +39,6 @@ export class Config implements ConfigOptions {
         this.sessionMaxCalls = options.sessionMaxCalls ?? defaults.sessionMaxCalls
         this.sessionInactivityMs = options.sessionInactivityMs ?? defaults.sessionInactivityMs
         this.approvalTimeoutMs = options.approvalTimeoutMs ?? defaults.approvalTimeoutMs
-        this.auditDbPath = options.auditDbPath ?? defaults.auditDbPath
     }
 
     /**
@@ -57,7 +53,6 @@ export class Config implements ConfigOptions {
             sessionMaxCalls: Config.#positive(env.SESSION_MAX_CALLS),
             sessionInactivityMs: Config.#positive(env.SESSION_INACTIVITY_MS),
             approvalTimeoutMs: Config.#positive(env.APPROVAL_TIMEOUT_MS),
-            auditDbPath: env.AUDIT_DB_PATH || undefined,
         })
     }
 

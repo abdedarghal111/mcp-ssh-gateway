@@ -36,8 +36,7 @@ export class FileTools extends ToolGroup {
                     },
                     extra,
                     async () => {
-                        const content = await connection.readFile(path)
-                        return { text: content, audit: 'ok' }
+                        return { text: await connection.readFile(path) }
                     },
                 )
             },
@@ -73,7 +72,6 @@ export class FileTools extends ToolGroup {
                         return {
                             text: JSON.stringify({ edit_id: staged.id, diff: staged.diff }),
                             outcome: { output: `diff generado (edit_id: ${staged.id})` },
-                            audit: 'diff generado',
                         }
                     },
                 )
@@ -128,7 +126,6 @@ export class FileTools extends ToolGroup {
                         return {
                             text: `Archivo actualizado: ${staged.path}`,
                             outcome: { output: `archivo actualizado: ${staged.path}` },
-                            audit: 'ok',
                         }
                     },
                 )

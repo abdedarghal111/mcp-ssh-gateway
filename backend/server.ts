@@ -7,7 +7,6 @@ import process from 'node:process'
 import express from 'express'
 import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js'
 import { ApprovalBus } from './approval-bus.ts'
-import { AuditLog } from './audit-log.ts'
 import { Config } from './config.ts'
 import { DiffEngine } from './diff-engine.ts'
 import { HostAuth } from './host-auth.ts'
@@ -38,16 +37,14 @@ const hostAuth = new HostAuth(approvals)
 const keyInstaller = new SshKeyInstaller(approvals, path.join(dataDir, 'generated_keys'))
 const sessions = new SessionManager(config, (sessionId, host) => new ServerConnection(sessionId, host, hostAuth, keyInstaller))
 const diffs = new DiffEngine()
-const audit = new AuditLog(path.resolve(rootDir, config.auditDbPath))
 const originGuard = new OriginGuard(config.host)
 const mcpFactory = new McpServerFactory({
     config,
     approvals,
-    gate: new GatedAction(approvals, new HumanApproval(config.approvalTimeoutMs), audit),
+    gate: new GatedAction(approvals, new HumanApproval(config.approvalTimeoutMs)),
     sessions,
     hostCache,
     diffs,
-    audit,
 })
 
 // Una sesión cerrada (que ya ha cerrado su conexión) no deja nada que se pueda aprobar ni aplicar después.

@@ -2,7 +2,6 @@ node_modules/
 dist/
 .env
 *.key
-audit.db
 *.log
 package-lock.json
 pnpm-lock.yaml

@@ -3,22 +3,21 @@
 Intermediario con aprobación humana entre un agente de IA (cliente MCP) y un servidor remoto por SSH: la IA pide, una persona aprueba desde el panel web y solo entonces el gateway lo ejecuta.
 
 - Node 22 ejecuta el TypeScript directamente, sin compilar. Un solo `package.json` en la raíz, con pnpm.
-- Backend: Express 5, el SDK de MCP, `ws`, `ssh2` y `better-sqlite3`.
+- Backend: Express 5, el SDK de MCP, `ws` y `ssh2`.
 - Frontend: Svelte 5 (runes) + TypeScript + Bootstrap 5 + Tailwind 4 + Font Awesome + xterm, con Vite.
 - El recorrido de cada acción:
   1. La IA llama a un tool MCP (`mcp/`), por stdio o por HTTP en `/mcp`.
   2. El tool clasifica el riesgo (`RiskClassifier`) y pasa por `GatedAction`, que crea la `PendingAction` en `ApprovalBus` (que la emite como evento).
   3. El panel la recibe por WebSocket en `/ws` y la persona la resuelve por REST en `/api`.
   4. Si se aprueba, la `ServerConnection` de la sesión la ejecuta y el resultado vuelve a la acción y a la IA.
-  5. Todo queda en `AuditLog` (SQLite).
 - Mapa de `backend/`:
   - `server.ts`: la raíz de composición, que crea las instancias, las conecta y arranca los transportes, las rutas y el frontend.
-  - `mcp/`: `McpServerFactory` y los tools que ve la IA, agrupados en clases que heredan de `ToolGroup` (`SessionTools`, `ServerTools`, `CommandTools`, `FileTools`); `GatedAction` (aprobar, ejecutar, resultado y auditoría), `HumanApproval` (espera con progreso) y `ToolResult`.
+  - `mcp/`: `McpServerFactory` y los tools que ve la IA, agrupados en clases que heredan de `ToolGroup` (`SessionTools`, `ServerTools`, `CommandTools`, `FileTools`); `GatedAction` (aprobar, ejecutar y resultado), `HumanApproval` (espera con progreso) y `ToolResult`.
   - `pending-action.ts`: `PendingAction`, una acción con su decisión, su espera, el motivo de la denegación y su resultado; `approval-bus.ts`: `ApprovalBus`, que las reúne y reenvía sus cambios.
   - `session.ts`: `Session`, una sesión de acceso con su token, sus límites, sus comandos aprobados «siempre» y su conexión; `session-manager.ts`: `SessionManager`, que las reúne y vigila su caducidad.
   - `ssh/`: `ServerConnection` (la fachada de una conexión), hecha de `SshLink` (enlace autenticado), `Terminal` (PTY compartido, con `TerminalHistory` y `SudoWatcher`), `CommandRunner` (cola y marcadores, con `ShellCommand`) y `RemoteFiles` (SFTP); además `KnownHost` (servidor recordado y su huella: se confía en la primera), `SshKeyInstaller` y `RunningTask`.
   - `host-auth.ts`, `host-cache.ts`: contraseñas pedidas al operador y servidores recordados.
-  - `risk-classifier.ts`, `diff-engine.ts`, `audit-log.ts`, `config.ts`: riesgo, ediciones, auditoría y configuración.
+  - `risk-classifier.ts`, `diff-engine.ts`, `config.ts`: riesgo, ediciones y configuración.
   - `transports/`: stdio, MCP por HTTP y WebSocket; `routes/`: la API REST del panel; `lib/`: utilidades, como `OriginGuard`, que rechaza las peticiones de otras webs.
   - `test/`: los tests de `node --test`; `test/integration/`, los que van contra el servidor SSH de Docker de `test-server/`.
 - Mapa de `frontend/src/`:

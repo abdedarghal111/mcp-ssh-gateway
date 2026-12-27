@@ -54,7 +54,7 @@ export class CommandTools extends ToolGroup {
                     extra,
                     async (action) => {
                         const result = await ToolGroup.currentConnection(session).runCommand(command, action.id)
-                        return { text: result.output, outcome: { output: result.output, exitCode: result.exitCode }, audit: `exit ${result.exitCode}` }
+                        return { text: result.output, outcome: { output: result.output, exitCode: result.exitCode } }
                     },
                 )
             },

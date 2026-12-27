@@ -49,7 +49,6 @@ export class ServerTools extends ToolGroup {
                                 ? ' Hay una clave guardada de un intento anterior: se prueba primero, sin pedir nada.'
                                 : ' Todavía no hay ninguna clave guardada para este servidor: si se aprueba, se te pedirá la contraseña.'
                         }`,
-                        auditDetail: `connect_server ${label}`,
                         risk: 'medium',
                         approval: {
                             waiting: `conectar a ${label}`,
@@ -94,7 +93,6 @@ export class ServerTools extends ToolGroup {
                         type: 'disconnect_server',
                         session,
                         detail: 'La IA pidió cerrar la conexión SSH de esta sesión.',
-                        auditDetail: 'disconnect_server',
                         risk: 'low',
                         failed: 'No se pudo desconectar',
                     },
@@ -104,7 +102,6 @@ export class ServerTools extends ToolGroup {
                         return {
                             text: 'Conexión con el servidor cerrada. La sesión sigue abierta.',
                             outcome: { output: 'Conexión cerrada. La sesión sigue abierta.' },
-                            audit: 'servidor desconectado por la IA',
                         }
                     },
                 )

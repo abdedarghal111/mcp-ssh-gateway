@@ -47,8 +47,6 @@ export class SessionTools extends ToolGroup {
                             }),
                             // El token solo lo recibe la IA: nunca va al panel.
                             outcome: null,
-                            audit: 'ok',
-                            sessionToken: session.token,
                         }
                     },
                 )
@@ -86,8 +84,6 @@ export class SessionTools extends ToolGroup {
                 const session = this.requireSession(token)
                 const hadServer = session.connection?.connected ?? false
                 session.close('closed_by_tool')
-
-                this.deps.audit.record({ actionType: 'close_session', detail: 'close_session', sessionToken: token, approved: true, result: 'sesión cerrada por la IA' })
                 return ToolResult.text(hadServer ? 'Servidor y sesión cerrados.' : 'Sesión cerrada (no había servidor conectado).')
             },
         )
