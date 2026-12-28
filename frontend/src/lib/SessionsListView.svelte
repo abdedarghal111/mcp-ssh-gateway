@@ -3,6 +3,7 @@
 <script lang="ts">
     import ConnectForm from './ConnectForm.svelte'
     import LogEntry from './LogEntry.svelte'
+    import SavedList from './SavedList.svelte'
     import SessionSummary from './SessionSummary.svelte'
     import { SessionState } from './SessionState.ts'
     import type { GatewayStore } from './GatewayStore.svelte.ts'
@@ -33,6 +34,7 @@
 <div class="gw-section-title tw:mb-2">conectar a un servidor</div>
 <div class="gw-panel tw:mb-4 tw:p-4">
     <ConnectForm {store} />
+    <SavedList {store} />
 </div>
 
 <div class="tw:mb-2 tw:flex tw:items-baseline tw:justify-between">

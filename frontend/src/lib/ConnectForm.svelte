@@ -23,4 +23,10 @@
         placeholder="usuario@host:puerto (22 si no lo pones)"
     />
     <button type="submit" class="btn btn-gw-accent btn-sm">conectar</button>
+    {#if !sessionId}
+        <!-- Solo en la portada, que es donde se ve la lista de guardados. -->
+        <button type="button" class="btn btn-outline-secondary btn-sm" disabled={!address} onclick={() => store.saveServer(address)}>
+            guardar
+        </button>
+    {/if}
 </form>

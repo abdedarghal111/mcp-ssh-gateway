@@ -2,11 +2,12 @@
  * @file Llamadas REST del panel al backend.
  */
 
-import type { Decision, Session } from './types.ts'
+import type { Decision, SavedData, Session } from './types.ts'
 
 /**
- * Acciones del operador que van por REST. Ninguna devuelve estado: el panel se actualiza con los eventos del
- * WebSocket. Si una llamada falla, lanza un `Error` con el mensaje del backend o uno genérico.
+ * Acciones del operador que van por REST. El panel se actualiza con los eventos del WebSocket, así que no
+ * devuelven estado, salvo las de servidores y claves guardados: solo las cambia el panel y no tienen evento.
+ * Si una llamada falla, lanza un `Error` con el mensaje del backend o uno genérico.
  */
 export class GatewayApi {
     /** Resuelve un pendiente con la decisión del operador. */
@@ -48,6 +49,33 @@ export class GatewayApi {
     /** Cierra una sesión desde el panel. */
     static closeSession(sessionId: string): Promise<void> {
         return GatewayApi.#post(`/api/sessions/${sessionId}/close`, 'No se pudo cerrar la sesión')
+    }
+
+    /** Servidores y claves guardados. */
+    static async savedData(): Promise<SavedData> {
+        const response = await fetch('/api/servers')
+        if (!response.ok) {
+            throw new Error(await GatewayApi.#errorMessage(response, 'No se pudieron leer los servidores guardados'))
+        }
+        return (await response.json()) as SavedData
+    }
+
+    /** Guarda una dirección `usuario@host:puerto`. */
+    static async saveServer(address: string): Promise<SavedData> {
+        const response = await GatewayApi.#send('/api/servers', 'No se pudo guardar el servidor', { address })
+        return (await response.json()) as SavedData
+    }
+
+    /** Quita una dirección guardada. */
+    static async removeServer(address: string): Promise<SavedData> {
+        const response = await GatewayApi.#send('/api/servers/remove', 'No se pudo quitar el servidor', { address })
+        return (await response.json()) as SavedData
+    }
+
+    /** Borra una clave SSH de este equipo. */
+    static async removeKey(file: string): Promise<SavedData> {
+        const response = await GatewayApi.#send('/api/keys/remove', 'No se pudo borrar la clave', { file })
+        return (await response.json()) as SavedData
     }
 
     /** Hace un POST del que no interesa la respuesta. */

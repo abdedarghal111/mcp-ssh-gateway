@@ -69,6 +69,30 @@ export interface Session {
     closedReason?: 'closed_by_tool' | 'closed_by_operator' | 'expired'
 }
 
+/** Clave SSH guardada en este equipo, sin su parte privada. */
+export interface StoredKey {
+    file: string
+    /** Servidor al que corresponde, o el nombre del fichero si no se puede saber. */
+    server: string
+    fingerprint: string
+    createdAt: number
+}
+
+/** Lo que el operador tiene guardado en disco; la IA no lo recibe. */
+export interface SavedData {
+    /** Direcciones `usuario@host:puerto`. */
+    servers: string[]
+    keys: StoredKey[]
+}
+
+/** Servidor que el operador tiene a mano: porque guardó su dirección, porque tiene clave o por las dos cosas. */
+export interface SavedServer {
+    address: string
+    /** Su dirección está en la lista de guardados. */
+    saved: boolean
+    key?: StoredKey
+}
+
 /** Mensaje recibido por el WebSocket. */
 export interface WsMessage {
     type: string

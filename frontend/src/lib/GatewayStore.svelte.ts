@@ -7,7 +7,7 @@ import { GatewaySocket } from './GatewaySocket.ts'
 import { Notifier } from './Notifier.ts'
 import { SessionState, type DerivedStatus } from './SessionState.ts'
 import { TerminalFeed } from './TerminalFeed.svelte.ts'
-import type { Decision, GatewaySnapshot, PendingItem, PendingType, Session, WsMessage } from './types.ts'
+import type { Decision, GatewaySnapshot, PendingItem, PendingType, SavedData, SavedServer, Session, WsMessage } from './types.ts'
 
 /** Texto de la notificación de escritorio para cada tipo de pendiente nuevo. */
 const NOTICE_LABEL: Record<PendingType, string> = {
@@ -24,6 +24,9 @@ const NOTICE_LABEL: Record<PendingType, string> = {
     install_key: 'generando e instalando una clave SSH nueva',
 }
 
+/** Parte `#…` de la URL de la vista de servidores y claves; el id de una sesión nunca coincide, es un UUID. */
+const SERVERS_VIEW = 'servidores'
+
 /** Título de las notificaciones de escritorio. */
 const NOTICE_TITLE = 'MCP Gateway'
 
@@ -34,10 +37,22 @@ const NOTICE_TITLE = 'MCP Gateway'
 export class GatewayStore {
     sessions: Session[] = $state([])
     pending: PendingItem[] = $state([])
+    /** Servidores y claves guardados en disco. */
+    saved: SavedData = $state({ servers: [], keys: [] })
+    /** Los guardados y los que tienen clave en una sola lista, sin repetir y por orden alfabético. */
+    readonly savedServers: SavedServer[] = $derived(
+        [...new Set([...this.saved.servers, ...this.saved.keys.map((key) => key.server)])].sort().map((address) => ({
+            address,
+            saved: this.saved.servers.includes(address),
+            key: this.saved.keys.find((key) => key.server === address),
+        })),
+    )
     error: string | null = $state(null)
     connected = $state(false)
     /** Sale de la URL (`#id`), para seguir en la misma sesión al recargar la página. */
     selectedSessionId: string | null = $state(window.location.hash.slice(1) || null)
+    /** La vista de servidores y claves está abierta; ocupa en la URL el sitio del id de la sesión. */
+    readonly showServers: boolean = $derived(this.selectedSessionId === SERVERS_VIEW)
 
     /** Sesión abierta en la vista de detalle, si hay alguna. */
     readonly selectedSession: Session | null = $derived(
@@ -93,6 +108,11 @@ export class GatewayStore {
         window.history.replaceState(null, '', url)
     }
 
+    /** Abre la vista de servidores y claves; se sale de ella con `openSession(null)`. */
+    openServers(): void {
+        this.openSession(SERVERS_VIEW)
+    }
+
     /** Resuelve un pendiente con la decisión del operador. */
     resolve(id: string, decision: Decision): Promise<void> {
         return this.#run(() => GatewayApi.resolvePending(id, decision), 'Error desconocido al resolver el pendiente')
@@ -133,6 +153,37 @@ export class GatewayStore {
     /** Cierra la sesión entera; el cambio llega con el evento `session:closed`. */
     closeSession(sessionId: string): Promise<void> {
         return this.#run(() => GatewayApi.closeSession(sessionId), 'Error desconocido al cerrar la sesión')
+    }
+
+    /** Lee los servidores y las claves guardados; una conexión ha podido crear una clave nueva. */
+    loadSaved(): Promise<void> {
+        return this.#updateSaved(() => GatewayApi.savedData())
+    }
+
+    /** Guarda una dirección `usuario@host:puerto`. */
+    saveServer(address: string): Promise<void> {
+        return this.#updateSaved(() => GatewayApi.saveServer(address))
+    }
+
+    /** Quita una dirección guardada. */
+    removeServer(address: string): Promise<void> {
+        return this.#updateSaved(() => GatewayApi.removeServer(address))
+    }
+
+    /** Borra claves SSH de este equipo; si una falla, se para y las anteriores ya no están en la lista. */
+    removeKeys(files: string[]): Promise<void> {
+        return this.#run(async () => {
+            for (const file of files) {
+                this.saved = await GatewayApi.removeKey(file)
+            }
+        }, 'Error desconocido al borrar las claves')
+    }
+
+    /** Ejecuta una acción sobre lo guardado y se queda con las listas que devuelve. */
+    #updateSaved(action: () => Promise<SavedData>): Promise<void> {
+        return this.#run(async () => {
+            this.saved = await action()
+        }, 'Error desconocido con los servidores guardados')
     }
 
     /** Ejecuta una acción y guarda su error para mostrarlo, en lugar del que hubiera de la anterior. */

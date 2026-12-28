@@ -10,7 +10,7 @@ Intermediario con aprobación humana entre un agente de IA (cliente MCP) y un se
   2. El tool clasifica el riesgo (`RiskClassifier`) y pasa por `GatedAction`, que crea la `PendingAction` en `ApprovalBus` (que la emite como evento).
   3. El panel la recibe por WebSocket en `/ws` y la persona la resuelve por REST en `/api`.
   4. Si se aprueba, la `ServerConnection` de la sesión la ejecuta y el resultado vuelve a la acción y a la IA.
-- Todo vive en memoria y se pierde al apagar: en disco solo se guardan las claves SSH generadas (`data/generated_keys/`).
+- Todo vive en memoria y se pierde al apagar: en disco solo se guardan las claves SSH generadas (`data/generated_keys/`) y las direcciones que guarda la persona (`data/servers.json`). Ningún tool MCP las enseña.
 - Mapa de `backend/`:
   - `server.ts`: la raíz de composición, que crea las instancias, las conecta y arranca los transportes, las rutas y el frontend.
   - `mcp/`: `McpServerFactory` y los tools que ve la IA, agrupados en clases que heredan de `ToolGroup` (`SessionTools`, `ServerTools`, `CommandTools`, `FileTools`); `GatedAction` (aprobar, ejecutar y resultado), `HumanApproval` (espera con progreso) y `ToolResult`.
@@ -19,12 +19,13 @@ Intermediario con aprobación humana entre un agente de IA (cliente MCP) y un se
   - `ssh/`: `ServerConnection` (la fachada de una conexión), hecha de `SshLink` (enlace autenticado), `Terminal` (PTY compartido, con `TerminalHistory` y `SudoWatcher`), `CommandRunner` (cola y marcadores, con `ShellCommand`) y `RemoteFiles` (SFTP); además `KnownHost` (servidor en uso, el fichero de su clave y su huella: se confía en la primera desde el arranque), `SshKeyInstaller` y `RunningTask`.
   - `host-auth.ts`, `host-cache.ts`: contraseñas pedidas al operador y servidores usados desde el arranque.
   - `operator-connector.ts`: `OperatorConnector`, la conexión que inicia la persona desde el panel; la IA entra después en esa sesión con `join_session`.
+  - `saved-servers.ts`, `ssh/key-store.ts`: `SavedServers` y `KeyStore`, los servidores guardados y las claves que la persona ve y borra desde el panel.
   - `risk-classifier.ts`, `diff-engine.ts`, `config.ts`: riesgo, ediciones y configuración.
   - `transports/`: stdio, MCP por HTTP y WebSocket; `routes/`: la API REST del panel; `lib/`: utilidades, como `OriginGuard`, que rechaza las peticiones de otras webs.
   - `test/`: los tests de `node --test`; `test/integration/`, los que van contra el servidor SSH de Docker de `test-server/`.
 - Mapa de `frontend/src/`:
   - `main.ts` carga `app.css` y monta `App.svelte`, que crea el `GatewayStore` y monta las vistas.
-  - `lib/`: las vistas (`SessionsListView`, `SessionDetailView`), las piezas y las clases de apoyo (`GatewayStore`, `TerminalFeed` (la terminal de cada sesión), `XtermView`, `GatewaySocket`, `GatewayApi`, `Notifier`, `PendingState`, `SessionState` y los tipos de `types.ts`).
+  - `lib/`: las vistas (`SessionsListView`, `SessionDetailView`, `ServersView`), las piezas y las clases de apoyo (`GatewayStore`, `TerminalFeed` (la terminal de cada sesión), `XtermView`, `GatewaySocket`, `GatewayApi`, `Notifier`, `PendingState`, `SessionState` y los tipos de `types.ts`).
 - `integration/` es lo que se entrega a los clientes MCP: cómo registrar el servidor y la skill que sigue el agente al operar. No es para trabajar en este repositorio.
 - `pnpm run dev` arranca el backend y el frontend; `pnpm run check:backend` y `pnpm run check:frontend` comprueban los tipos; `pnpm test` pasa los tests y `pnpm run test:integration`, los de integración (necesita Docker).
 - Interfaz en español de España.

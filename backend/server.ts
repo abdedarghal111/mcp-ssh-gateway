@@ -19,8 +19,11 @@ import { McpServerFactory } from './mcp/mcp-server-factory.ts'
 import { OperatorConnector } from './operator-connector.ts'
 import { ApprovalRoutes } from './routes/approvals.ts'
 import { HostAuthRoutes } from './routes/host-auth.ts'
+import { ServerRoutes } from './routes/servers.ts'
 import { SessionRoutes } from './routes/sessions.ts'
+import { SavedServers } from './saved-servers.ts'
 import { SessionManager } from './session-manager.ts'
+import { KeyStore } from './ssh/key-store.ts'
 import { ServerConnection } from './ssh/server-connection.ts'
 import { SshKeyInstaller } from './ssh/ssh-key-installer.ts'
 import { McpHttpTransport } from './transports/mcp-http.ts'
@@ -28,8 +31,10 @@ import { StdioTransport } from './transports/stdio.ts'
 import { WsServer } from './transports/ws-server.ts'
 
 const rootDir = path.resolve(import.meta.dirname, '..')
-// Lo único que el gateway guarda en disco: las claves SSH que genera. Todo lo demás vive en memoria.
+// Lo único que el gateway guarda en disco: las claves SSH que genera y las direcciones que guarda la
+// persona. Todo lo demás vive en memoria.
 const keysDir = path.join(rootDir, 'data', 'generated_keys')
+const savedServersFile = path.join(rootDir, 'data', 'servers.json')
 
 const config = Config.fromEnv()
 const approvals = new ApprovalBus(config.approvalTimeoutMs)
@@ -66,6 +71,7 @@ try {
     app.use(new ApprovalRoutes(approvals, sessions).router())
     app.use(new HostAuthRoutes(hostAuth).router())
     app.use(new SessionRoutes(sessions, new OperatorConnector(approvals, hostCache)).router())
+    app.use(new ServerRoutes(new SavedServers(savedServersFile), new KeyStore(keysDir)).router())
     new McpHttpTransport(mcpFactory).mount(app)
     FrontendStatic.mount(app, path.join(rootDir, 'frontend', 'dist'))
 

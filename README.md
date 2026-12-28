@@ -36,7 +36,7 @@ Y si una propuesta no te convence, no hace falta empezar de cero. La deniegas, l
 - **Nivel de riesgo:** cada acción lleva una etiqueta orientativa, y unos pocos comandos destructivos se bloquean siempre.
 - **Sesiones con límite:** caducan por tiempo, por inactividad o por número de llamadas.
 - **Avisos:** una notificación del sistema cuando hay algo esperando y no estás mirando el panel.
-- **Sin rastro:** todo vive en la memoria y desaparece al apagarlo. En disco solo quedan las claves SSH que decidas guardar.
+- **Sin rastro:** todo vive en la memoria y desaparece al apagarlo. En disco solo quedan las claves SSH y las direcciones de servidores que decidas guardar.
 
 ## Seguridad
 
@@ -47,7 +47,7 @@ Esto es lo que tienes que saber:
 - **El control completo es tuyo.** Si no sabes qué hace lo que te sugiere la IA, no lo aceptes. La etiqueta de riesgo solo orienta.
 - **Enciéndela para usarla y apágala al terminar.** El panel no tiene contraseña: solo se abre desde tu equipo, pero no querrás dejarlo abierto y que alguien se siente en tu silla.
 - **Úsala solo en localhost, nunca fuera.** Quien llegue al panel controla tus sesiones SSH.
-- **Lo único que se guarda son las claves SSH**, y solo si aceptas usarlas.
+- **Lo único que se guarda son las claves SSH y las direcciones de servidores**, y solo si tú quieres. Las ves y las borras desde el panel, y ningún tool de la IA las enseña. Borrar una clave la quita de tu equipo; en el servidor sigue autorizada hasta que la quites de `~/.ssh/authorized_keys`.
 - **Lo que la IA lee, le llega.** También un `.env` o una clave privada, si el usuario con el que conectas puede abrirlos.
 - **La IA podría saltarse el panel si quisiera.** Si puede ejecutar comandos en tu equipo, podría conectarse a la web y aprobarse cosas ella misma. En meses de uso no ha ocurrido nunca, y se da por hecho que la IA no tiene malas intenciones, pero nada lo impide técnicamente.
 

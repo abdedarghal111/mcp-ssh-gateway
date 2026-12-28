@@ -1,6 +1,7 @@
-<!-- Raíz del panel: crea el estado, lo conecta al backend y muestra la lista de sesiones o el detalle de una. -->
+<!-- Raíz del panel: crea el estado, lo conecta al backend y muestra la portada, el detalle de una sesión o los servidores. -->
 
 <script lang="ts">
+    import ServersView from './lib/ServersView.svelte'
     import SessionsListView from './lib/SessionsListView.svelte'
     import SessionDetailView from './lib/SessionDetailView.svelte'
     import { GatewayStore } from './lib/GatewayStore.svelte.ts'
@@ -29,6 +30,8 @@
         {#key store.selectedSession.id}
             <SessionDetailView {store} session={store.selectedSession} />
         {/key}
+    {:else if store.showServers}
+        <ServersView {store} />
     {:else}
         <SessionsListView {store} />
     {/if}
