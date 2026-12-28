@@ -1,6 +1,7 @@
-<!-- Vista principal: las solicitudes de sesión que esperan respuesta y la lista de sesiones. -->
+<!-- Vista principal: conectar a un servidor, las solicitudes que esperan respuesta y las sesiones. -->
 
 <script lang="ts">
+    import ConnectForm from './ConnectForm.svelte'
     import LogEntry from './LogEntry.svelte'
     import SessionSummary from './SessionSummary.svelte'
     import { SessionState } from './SessionState.ts'
@@ -28,6 +29,11 @@
 <nav class="gw-panel tw:mb-4 tw:flex tw:items-center tw:px-4 tw:py-2">
     <span class="tw:font-bold tw:text-gw-text-bright"><span class="gw-brand-dot">●</span> mcp-gateway</span>
 </nav>
+
+<div class="gw-section-title tw:mb-2">conectar a un servidor</div>
+<div class="gw-panel tw:mb-4 tw:p-4">
+    <ConnectForm {store} />
+</div>
 
 <div class="tw:mb-2 tw:flex tw:items-baseline tw:justify-between">
     <span class="gw-section-title">solicitudes entrantes</span>

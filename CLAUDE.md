@@ -18,6 +18,7 @@ Intermediario con aprobación humana entre un agente de IA (cliente MCP) y un se
   - `session.ts`: `Session`, una sesión de acceso con su token, sus límites, sus comandos aprobados «siempre» y su conexión; `session-manager.ts`: `SessionManager`, que las reúne y vigila su caducidad.
   - `ssh/`: `ServerConnection` (la fachada de una conexión), hecha de `SshLink` (enlace autenticado), `Terminal` (PTY compartido, con `TerminalHistory` y `SudoWatcher`), `CommandRunner` (cola y marcadores, con `ShellCommand`) y `RemoteFiles` (SFTP); además `KnownHost` (servidor en uso, el fichero de su clave y su huella: se confía en la primera desde el arranque), `SshKeyInstaller` y `RunningTask`.
   - `host-auth.ts`, `host-cache.ts`: contraseñas pedidas al operador y servidores usados desde el arranque.
+  - `operator-connector.ts`: `OperatorConnector`, la conexión que inicia la persona desde el panel; la IA entra después en esa sesión con `join_session`.
   - `risk-classifier.ts`, `diff-engine.ts`, `config.ts`: riesgo, ediciones y configuración.
   - `transports/`: stdio, MCP por HTTP y WebSocket; `routes/`: la API REST del panel; `lib/`: utilidades, como `OriginGuard`, que rechaza las peticiones de otras webs.
   - `test/`: los tests de `node --test`; `test/integration/`, los que van contra el servidor SSH de Docker de `test-server/`.

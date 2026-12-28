@@ -60,10 +60,7 @@ export class ServerTools extends ToolGroup {
                     },
                     extra,
                     async () => {
-                        const connection = session.connectionTo(known)
-                        await connection.connect()
-                        session.setHost(label)
-                        return { text: ServerTools.#describeConnection(connection) }
+                        return { text: ServerTools.#describeConnection(await session.connect(known)) }
                     },
                 )
             },

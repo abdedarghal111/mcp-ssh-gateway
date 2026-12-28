@@ -30,6 +30,9 @@ export interface HostAddress {
  * la dirección; la huella vive en memoria y se olvida al apagar.
  */
 export class KnownHost implements HostAddress {
+    /** Mensaje para la persona cuando `parse` no entiende lo que ha escrito. */
+    static readonly BAD_ADDRESS = 'Dirección no válida: escríbela como usuario@host:puerto'
+
     readonly host: string
     readonly port: number
     readonly username: string
@@ -48,6 +51,20 @@ export class KnownHost implements HostAddress {
     /** Etiqueta legible de un servidor: `usuario@host:puerto`. */
     static label(address: HostAddress): string {
         return `${address.username}@${address.host}:${address.port}`
+    }
+
+    /**
+     * Lee una dirección escrita como `usuario@host:puerto`; sin puerto, usa el 22.
+     * @returns `null` si no tiene ese formato o el puerto no existe.
+     */
+    static parse(text: string): HostAddress | null {
+        const match = /^(\S+)@([^\s@:]+)(?::(\d+))?$/.exec(text.trim())
+        if (!match) {
+            return null
+        }
+        const [, username, host, rawPort] = match
+        const port = Number(rawPort ?? 22)
+        return port >= 1 && port <= 65535 ? { username, host, port } : null
     }
 
     /** Huella SHA256 de una clave pública, en el mismo formato que muestra OpenSSH. */

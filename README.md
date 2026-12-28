@@ -30,6 +30,7 @@ Y si una propuesta no te convence, no hace falta empezar de cero. La deniegas, l
 - **Aprobación humana:** ves el comando exacto antes de que se ejecute, y puedes aprobarlo una vez, aprobarlo para toda la sesión o denegarlo explicando el motivo.
 - **Ediciones con diff:** antes de escribir en un archivo ves lo que se añade y lo que se quita.
 - **Terminal en vivo:** la misma sesión SSH que usa la IA, para ver lo que pasa y escribir tú cuando haga falta, por ejemplo la contraseña de sudo.
+- **Conexión desde el panel:** también puedes conectarte tú primero y pasarle a la IA el id de la sesión para que siga ella.
 - **Contraseñas fuera del chat:** se escriben en el panel, y la IA no las recibe.
 - **Claves SSH:** si quieres, genera una clave para cada servidor y no te vuelve a pedir la contraseña.
 - **Nivel de riesgo:** cada acción lleva una etiqueta orientativa, y unos pocos comandos destructivos se bloquean siempre.

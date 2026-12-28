@@ -26,6 +26,17 @@ test('label es usuario@host:puerto', () => {
     assert.equal(new KnownHost(ADDRESS, '').label, 'user@servidor:22')
 })
 
+test('parse lee usuario@host:puerto y sin puerto usa el 22', () => {
+    assert.deepEqual(KnownHost.parse(' user@servidor:47213 '), { username: 'user', host: 'servidor', port: 47213 })
+    assert.deepEqual(KnownHost.parse('user@servidor'), ADDRESS)
+})
+
+test('parse rechaza lo que no es una dirección', () => {
+    for (const text of ['', 'servidor', '@servidor', 'user@', 'user@servidor:', 'user@servidor:0', 'user@servidor:70000', 'user@servidor:22 x']) {
+        assert.equal(KnownHost.parse(text), null, text)
+    }
+})
+
 test('la primera clave se acepta y la comparten las sesiones siguientes', () => {
     const cache = new HostCache(newKeysDir())
     const key = Buffer.from('clave-del-servidor')

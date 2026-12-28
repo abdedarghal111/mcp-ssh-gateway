@@ -4,6 +4,7 @@
 -->
 
 <script lang="ts">
+    import ConnectForm from './ConnectForm.svelte'
     import LiveTerminal from './LiveTerminal.svelte'
     import LogEntry from './LogEntry.svelte'
     import SessionSummary from './SessionSummary.svelte'
@@ -21,7 +22,18 @@
     let terminal = $derived(store.terminalOf(session.id))
     let isConnected = $derived(terminal.connected)
     let isClosed = $derived(session.status === 'closed')
+    // El último intento de conexión: mientras está en marcha no se ofrece otro y, si falla, rellena el formulario.
+    let lastConnect = $derived(items.findLast((item) => item.type === 'connect_server'))
+    let isConnecting = $derived(!!lastConnect && PendingState.isRunning(lastConnect))
+    let copied = $state(false)
     let log: HTMLDivElement | undefined = $state()
+
+    /** Copia el id de la sesión, que la IA necesita para pedir entrar en ella con join_session. */
+    async function copyId(): Promise<void> {
+        await navigator.clipboard.writeText(session.id)
+        copied = true
+        setTimeout(() => (copied = false), 2000)
+    }
 
     // Baja al final del historial cuando cambia el número de acciones o de pendientes, que le quitan altura.
     $effect(() => {
@@ -39,6 +51,10 @@
 <div class="gw-panel tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:px-4 tw:py-2">
     <SessionSummary {session} status={store.statusOf(session)} />
     <div class="tw:flex tw:gap-2">
+        <button class="btn btn-outline-secondary btn-sm" disabled={isClosed} title={session.id} onclick={copyId}>
+            <i class={['fa-solid', copied ? 'fa-check' : 'fa-copy']} aria-hidden="true"></i>
+            {copied ? 'id copiado' : 'copiar id para la IA'}
+        </button>
         <button class="btn btn-outline-secondary btn-sm" disabled={!isConnected} onclick={() => terminal.close()}>
             cerrar servidor
         </button>
@@ -94,9 +110,16 @@
             <div class="gw-panel tw:min-h-0 tw:flex-1 tw:p-2">
                 <LiveTerminal feed={terminal} />
             </div>
-        {:else}
+        {:else if isConnecting}
             <div class="gw-panel-soft tw:p-2 tw:text-sm tw:text-gw-text-dim">
-                todavía no se ha abierto ningún servidor en esta sesión: se abre cuando la IA llama a connect_server.
+                conectando a {lastConnect?.host}…
+            </div>
+        {:else}
+            <div class="gw-panel-soft tw:p-3">
+                <p class="tw:mb-2 tw:text-sm tw:text-gw-text-dim">
+                    no hay ningún servidor conectado: lo abre la IA con connect_server, o tú desde aquí
+                </p>
+                <ConnectForm {store} sessionId={session.id} address={lastConnect?.host} />
             </div>
         {/if}
     </div>

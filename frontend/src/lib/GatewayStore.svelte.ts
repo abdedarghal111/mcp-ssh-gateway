@@ -115,13 +115,28 @@ export class GatewayStore {
         )
     }
 
+    /**
+     * Conecta con un servidor (`usuario@host:puerto`) en la sesión indicada o, sin ella, en una nueva
+     * que queda abierta en pantalla para escribir la contraseña.
+     */
+    connectServer(address: string, sessionId?: string): Promise<void> {
+        return this.#run(async () => {
+            if (sessionId) {
+                await GatewayApi.connectSession(sessionId, address)
+            } else {
+                this.openSession(await GatewayApi.openSession(address))
+            }
+        }, 'Error desconocido al conectar')
+    }
+
     /** Cierra la sesión entera; el cambio llega con el evento `session:closed`. */
     closeSession(sessionId: string): Promise<void> {
         return this.#run(() => GatewayApi.closeSession(sessionId), 'Error desconocido al cerrar la sesión')
     }
 
-    /** Ejecuta una acción y guarda su error para mostrarlo. */
+    /** Ejecuta una acción y guarda su error para mostrarlo, en lugar del que hubiera de la anterior. */
     async #run(action: () => Promise<void>, fallback: string): Promise<void> {
+        this.error = null
         try {
             await action()
         } catch (err) {

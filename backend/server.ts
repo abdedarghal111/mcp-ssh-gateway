@@ -16,6 +16,7 @@ import { OriginGuard } from './lib/origin-guard.ts'
 import { GatedAction } from './mcp/gated-action.ts'
 import { HumanApproval } from './mcp/human-approval.ts'
 import { McpServerFactory } from './mcp/mcp-server-factory.ts'
+import { OperatorConnector } from './operator-connector.ts'
 import { ApprovalRoutes } from './routes/approvals.ts'
 import { HostAuthRoutes } from './routes/host-auth.ts'
 import { SessionRoutes } from './routes/sessions.ts'
@@ -64,7 +65,7 @@ try {
     })
     app.use(new ApprovalRoutes(approvals, sessions).router())
     app.use(new HostAuthRoutes(hostAuth).router())
-    app.use(new SessionRoutes(sessions).router())
+    app.use(new SessionRoutes(sessions, new OperatorConnector(approvals, hostCache)).router())
     new McpHttpTransport(mcpFactory).mount(app)
     FrontendStatic.mount(app, path.join(rootDir, 'frontend', 'dist'))
 

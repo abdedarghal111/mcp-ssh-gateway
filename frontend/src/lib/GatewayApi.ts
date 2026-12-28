@@ -2,7 +2,7 @@
  * @file Llamadas REST del panel al backend.
  */
 
-import type { Decision } from './types.ts'
+import type { Decision, Session } from './types.ts'
 
 /**
  * Acciones del operador que van por REST. Ninguna devuelve estado: el panel se actualiza con los eventos del
@@ -29,13 +29,34 @@ export class GatewayApi {
         return GatewayApi.#post(`/api/pending/${id}/ssh-password`, 'No se pudo enviar la contraseña', { password, saveKey })
     }
 
+    /**
+     * Abre una sesión y empieza a conectarla con un servidor.
+     * @param address Con la forma `usuario@host:puerto`.
+     * @returns El id de la sesión nueva.
+     */
+    static async openSession(address: string): Promise<string> {
+        const response = await GatewayApi.#send('/api/sessions', 'No se pudo abrir la sesión', { address })
+        const { session } = (await response.json()) as { session: Session }
+        return session.id
+    }
+
+    /** Empieza a conectar una sesión que ya existe con un servidor. */
+    static connectSession(sessionId: string, address: string): Promise<void> {
+        return GatewayApi.#post(`/api/sessions/${sessionId}/connect`, 'No se pudo conectar', { address })
+    }
+
     /** Cierra una sesión desde el panel. */
     static closeSession(sessionId: string): Promise<void> {
         return GatewayApi.#post(`/api/sessions/${sessionId}/close`, 'No se pudo cerrar la sesión')
     }
 
-    /** Hace un POST y lanza un error si la respuesta no es correcta. */
+    /** Hace un POST del que no interesa la respuesta. */
     static async #post(url: string, fallback: string, body?: object): Promise<void> {
+        await GatewayApi.#send(url, fallback, body)
+    }
+
+    /** Hace un POST y lanza un error si la respuesta no es correcta. */
+    static async #send(url: string, fallback: string, body?: object): Promise<Response> {
         const init: RequestInit = { method: 'POST' }
         if (body) {
             init.headers = { 'Content-Type': 'application/json' }
@@ -45,6 +66,7 @@ export class GatewayApi {
         if (!response.ok) {
             throw new Error(await GatewayApi.#errorMessage(response, fallback))
         }
+        return response
     }
 
     /** Mensaje de error del backend, o el genérico si no lo trae. */

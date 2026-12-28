@@ -54,7 +54,7 @@ export interface PendingItem {
 /** Estado de una sesión según el backend. */
 export type SessionStatus = 'active' | 'closed'
 
-/** Sesión de acceso abierta por la IA con `request_access`. */
+/** Sesión de acceso, abierta por la IA con `request_access` o por el operador desde el panel. */
 export interface Session {
     id: string
     reason: string

@@ -58,7 +58,7 @@ export class SessionTools extends ToolGroup {
             {
                 title: 'Listar sesiones abiertas',
                 description:
-                    'Lista las sesiones abiertas en el gateway, con su id, su motivo y su servidor. Para trabajar en una, pide entrar con join_session. Solo lectura, no necesita token.',
+                    'Lista las sesiones abiertas en el gateway, también las que ha abierto y conectado el operador desde el panel, con su id, su motivo y su servidor. Para trabajar en una, pide entrar con join_session. Solo lectura, no necesita token.',
             },
             async () => {
                 // Sin el token: ver una sesión no da acceso a ella.

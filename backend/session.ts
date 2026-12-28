@@ -178,10 +178,16 @@ export class Session {
         return this.#connection
     }
 
-    /** Guarda el servidor al que se ha conectado, para que el panel muestre el «@host». */
-    setHost(host: string): void {
-        this.#host = host
+    /**
+     * Conecta con el servidor y guarda su nombre, para que el panel muestre el «@host». Si ya había
+     * una conexión en marcha, devuelve esa: su `hostName` dice a qué servidor va de verdad.
+     */
+    async connect(host: KnownHost): Promise<ServerConnection> {
+        const connection = this.connectionTo(host)
+        await connection.connect()
+        this.#host = connection.hostName
         this.#hooks.onChange(this, 'updated')
+        return connection
     }
 
     /**
