@@ -47,7 +47,7 @@ Esto es lo que tienes que saber:
 - **El control completo es tuyo.** Si no sabes qué hace lo que te sugiere la IA, no lo aceptes. La etiqueta de riesgo solo orienta.
 - **Enciéndela para usarla y apágala al terminar.** El panel no tiene contraseña: solo se abre desde tu equipo, pero no querrás dejarlo abierto y que alguien se siente en tu silla.
 - **Úsala solo en localhost, nunca fuera.** Quien llegue al panel controla tus sesiones SSH.
-- **Lo único que se guarda son las claves SSH y las direcciones de servidores**, y solo si tú quieres. Las ves y las borras desde el panel, y ningún tool de la IA las enseña. Borrar una clave la quita de tu equipo; en el servidor sigue autorizada hasta que la quites de `~/.ssh/authorized_keys`.
+- **Lo único que se guarda son las claves SSH y las direcciones de servidores**, y solo si tú quieres. Las ves y las borras desde el panel. Borrar una clave la quita de tu equipo; en el servidor sigue autorizada hasta que la quites de `~/.ssh/authorized_keys`.
 - **Lo que la IA lee, le llega.** También un `.env` o una clave privada, si el usuario con el que conectas puede abrirlos.
 - **La IA podría saltarse el panel si quisiera.** Si puede ejecutar comandos en tu equipo, podría conectarse a la web y aprobarse cosas ella misma. En meses de uso no ha ocurrido nunca, y se da por hecho que la IA no tiene malas intenciones, pero nada lo impide técnicamente.
 
@@ -116,7 +116,17 @@ Node ejecutando TypeScript directamente con Express 5, el SDK de MCP y ssh2 en `
 
 <p align="center">
     <img src="./.github/images/screenshot3.jpg" alt="Portada del panel" width="800"><br>
-    <em>La portada: una IA pidiendo acceso y las sesiones abiertas y cerradas.</em>
+    <em>La portada: tus servidores a un clic, una IA pidiendo entrar en tu sesión y la lista de sesiones.</em>
+</p>
+
+<p align="center">
+    <img src="./.github/images/screenshot4.jpg" alt="Gestión de servidores y claves SSH con varias claves seleccionadas" width="800"><br>
+    <em>La gestión: los servidores y claves que ya tienes, con varias claves seleccionadas.</em>
+</p>
+
+<p align="center">
+    <img src="./.github/images/screenshot5.jpg" alt="Confirmación antes de borrar varias claves" width="800"><br>
+    <em>Borrar varias claves de golpe, con la lista delante antes de confirmar.</em>
 </p>
 
 ## Licencia
