@@ -8,7 +8,9 @@
 
     let { store }: { store: GatewayStore } = $props()
 
-    let incoming = $derived(store.pending.filter((item) => item.type === 'session_request' && item.status === 'pending'))
+    let incoming = $derived(
+        store.pending.filter((item) => (item.type === 'session_request' || item.type === 'join_session') && item.status === 'pending'),
+    )
 
     /** Número de acciones de una sesión, sin contar la solicitud que la abrió. */
     function commandCount(sessionId: string): number {

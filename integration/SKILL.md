@@ -16,6 +16,10 @@ humano lee cada comando antes de que se envíe.
 4. `propose_file_edit` y `apply_file_edit`: edita archivos.
 5. `close_session`: cierra al terminar.
 
+Si el usuario te da el id de una sesión o dice que ya tiene una abierta,
+sustituye el paso 1 por `join_session` (con `list_sessions` ves las que hay).
+Si ya está conectada, sáltate también el 2.
+
 ## Comandos
 
 - Escribe comandos cortos y legibles, con un solo propósito.

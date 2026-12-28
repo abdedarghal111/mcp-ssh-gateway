@@ -54,6 +54,8 @@
             }
             case 'session_request':
                 return { verb: item.status === 'approved' ? 'acceso concedido' : 'pide acceso', target: '' }
+            case 'join_session':
+                return { verb: item.status === 'approved' ? 'la IA ha entrado en la sesión' : 'pide entrar en la sesión', target: host }
         }
     }
 
@@ -173,7 +175,7 @@
         <span class="tw:text-sm tw:text-gw-text-dim">{time(item.requestedAt)}</span>
     </div>
 
-    {#if item.type === 'session_request'}
+    {#if item.type === 'session_request' || item.type === 'join_session'}
         <!-- Lo que escribe la IA va entre comillas y avisado: no es un hecho comprobado. -->
         <div class="tw:mt-1 tw:break-words">para: <span class="tw:text-gw-text-bright">«{item.detail}»</span></div>
         <div class="tw:text-sm tw:text-gw-text-dim">lo dice la IA, sin verificar</div>

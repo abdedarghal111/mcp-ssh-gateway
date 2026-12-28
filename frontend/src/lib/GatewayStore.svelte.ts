@@ -12,6 +12,7 @@ import type { Decision, GatewaySnapshot, PendingItem, PendingType, Session, WsMe
 /** Texto de la notificación de escritorio para cada tipo de pendiente nuevo. */
 const NOTICE_LABEL: Record<PendingType, string> = {
     session_request: 'nueva solicitud de sesión',
+    join_session: 'la IA pide entrar en una sesión abierta',
     connect_server: 'intento de conexión al servidor',
     disconnect_server: 'la IA se ha desconectado del servidor',
     run_command: 'nuevo comando pendiente',

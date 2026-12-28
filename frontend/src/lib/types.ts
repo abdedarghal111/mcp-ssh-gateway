@@ -8,6 +8,7 @@ export type RiskLevel = 'blocked' | 'high' | 'medium' | 'low'
 /** Tipo de acción que la IA ha pedido. */
 export type PendingType =
     | 'session_request'
+    | 'join_session'
     | 'connect_server'
     | 'disconnect_server'
     | 'run_command'

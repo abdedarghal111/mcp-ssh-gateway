@@ -54,7 +54,8 @@ Y para que te hagas una idea, esto es lo que puede hacer la IA:
 
 | Acción | ¿Pide aprobación? |
 |---|---|
-| Abrir una sesión | Sí |
+| Abrir una sesión o entrar en una abierta | Sí |
+| Ver qué sesiones hay abiertas y en qué servidor | No |
 | Conectarse a un servidor | Sí |
 | Ejecutar un comando | Sí, salvo que ya hayas aprobado ese mismo comando para toda la sesión |
 | Escribir en un archivo | Sí, con el diff delante |

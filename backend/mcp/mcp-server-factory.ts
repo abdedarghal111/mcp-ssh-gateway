@@ -18,7 +18,7 @@ export class McpServerFactory {
     static readonly #INSTRUCTIONS = `Tools para trabajar en un servidor remoto por SSH bajo la supervisión de un operador humano.
 
 - Canal: estás autorizado a trabajar con el servidor únicamente a través de estos tools. Si algo no se puede hacer con ellos, dilo y para.
-- Orden: request_access, connect_server, el trabajo y, al terminar, close_session. Mira el estado actual antes de cambiar nada y comprueba el resultado después.
+- Orden: request_access, connect_server, el trabajo y, al terminar, close_session. Si el usuario te da el id de una sesión o dice que ya hay una abierta, usa list_sessions y join_session en lugar de request_access. Mira el estado actual antes de cambiar nada y comprueba el resultado después.
 - Comandos legibles: el operador lee cada comando antes de que se envíe. Un propósito por comando, escrito tal cual es, sin codificarlo ni ofuscarlo y sin contraseñas ni claves.
 - Salida visible: no la ocultes ni la desvíes (> /dev/null, 2>/dev/null, || true, modos silenciosos). Si va a ser muy larga, pide menos líneas.
 - Archivos: edítalos con propose_file_edit y apply_file_edit, no con comandos.
