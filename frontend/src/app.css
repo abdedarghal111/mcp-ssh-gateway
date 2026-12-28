@@ -218,6 +218,38 @@
         box-shadow: 0 0 10px rgba(57, 255, 106, 0.4);
     }
 
+    /* Los campos con foco y las casillas marcadas: Bootstrap los deja en azul. */
+    .form-control:focus,
+    .form-check-input:focus {
+        border-color: var(--gw-accent);
+        box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+    }
+
+    .form-check-input:checked {
+        border-color: var(--gw-accent);
+        background-color: var(--gw-accent);
+    }
+
+    /* La marca, en oscuro para que contraste: es --gw-accent-contrast, que dentro de una imagen no se puede usar. */
+    .form-check-input:checked[type='checkbox'] {
+        --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%2304140a' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+    }
+
+    /* El gris de Bootstrap no es del tema: se cambian sus variables y él aplica los estados. */
+    .btn-outline-secondary {
+        --bs-btn-color: var(--gw-text);
+        --bs-btn-border-color: var(--gw-border);
+        --bs-btn-hover-color: var(--gw-text-bright);
+        --bs-btn-hover-bg: var(--gw-surface-2);
+        --bs-btn-hover-border-color: var(--gw-accent);
+        --bs-btn-active-color: var(--gw-text-bright);
+        --bs-btn-active-bg: var(--gw-surface-2);
+        --bs-btn-active-border-color: var(--gw-accent);
+        --bs-btn-disabled-color: var(--gw-text-dim);
+        --bs-btn-disabled-border-color: var(--gw-border);
+        --bs-btn-focus-shadow-rgb: 57, 255, 106;
+    }
+
     .btn-outline-gw-danger {
         border: 1px solid var(--gw-danger);
         background: transparent;
