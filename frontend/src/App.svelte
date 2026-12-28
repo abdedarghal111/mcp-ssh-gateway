@@ -10,11 +10,11 @@
     $effect(() => store.start())
 </script>
 
-<!-- La vista de una sesión es más ancha y mide justo el alto de la ventana: cada panel lleva su propio scroll. -->
+<!-- Mide justo el alto de la ventana: cada lista lleva su propio scroll. La vista de una sesión es más ancha. -->
 <main
     class={[
-        'tw:mx-auto tw:px-4',
-        store.selectedSession ? 'tw:flex tw:h-dvh tw:max-w-[1600px] tw:flex-col tw:py-3' : 'tw:max-w-[980px] tw:py-6',
+        'tw:mx-auto tw:flex tw:h-dvh tw:flex-col tw:px-4 tw:py-3',
+        store.selectedSession ? 'tw:max-w-[1600px]' : 'tw:max-w-[980px]',
     ]}
 >
     {#if store.error}

@@ -50,6 +50,7 @@ Siempre con las variables, nunca con valores sueltos:
 
 - Siempre oscuro: un solo mundo visual, que no sigue la preferencia del sistema.
 - Legibilidad primero: contraste alto y todo visible de un vistazo, con el contenido centrado y un ancho máximo de 980 px; la vista de una sesión llega a 1600 px porque pone el historial y la terminal lado a lado.
+- Todo cabe en el alto de la ventana: la página no tiene scroll, lo llevan las listas. Lo que se consulta de vez en cuando (detalles, borrados) va en su propia vista, que se abre con un botón y tiene su «volver»; nunca en una ventana emergente.
 - Las confirmaciones son lo único emergente, siempre con `ConfirmDialog`: nunca con `confirm()`, `alert()` ni otros avisos del navegador.
 - Colores planos; el único brillo es el resplandor verde del acento.
 - Textos cortos, en minúscula y en el tono de una consola («aprobar una vez», «expiró sin respuesta»), en español de España.

@@ -23,7 +23,7 @@
     }
 </script>
 
-<nav class="gw-panel tw:mb-6 tw:flex tw:items-center tw:px-4 tw:py-2">
+<nav class="gw-panel tw:mb-4 tw:flex tw:items-center tw:px-4 tw:py-2">
     <span class="tw:font-bold tw:text-gw-text-bright"><span class="gw-brand-dot">●</span> mcp-gateway</span>
 </nav>
 
@@ -32,23 +32,26 @@
     <span class="tw:text-sm tw:text-gw-text-dim">{incoming.length} esperando tu respuesta</span>
 </div>
 
-{#each incoming as item (item.id)}
-    <div class="gw-panel-soft gw-glow tw:mb-4 tw:p-4">
-        <LogEntry {store} {item} />
-    </div>
-{:else}
-    <p class="tw:text-sm tw:text-gw-text-dim">(ninguna)</p>
-{/each}
+<div class="tw:flex tw:max-h-[40dvh] tw:shrink-0 tw:flex-col tw:gap-2 tw:overflow-y-auto">
+    {#each incoming as item (item.id)}
+        <div class="gw-panel-soft gw-glow tw:shrink-0 tw:p-4">
+            <LogEntry {store} {item} />
+        </div>
+    {:else}
+        <p class="tw:mb-0 tw:text-sm tw:text-gw-text-dim">(ninguna)</p>
+    {/each}
+</div>
 
-<div class="tw:mt-6 tw:mb-2 tw:flex tw:items-baseline tw:justify-between">
+<div class="tw:mt-4 tw:mb-2 tw:flex tw:items-baseline tw:justify-between">
     <span class="gw-section-title">sesiones</span>
     <span class="tw:text-sm tw:text-gw-text-dim">{store.sessions.length} · las cerradas siguen visibles en memoria</span>
 </div>
 
-<div class="tw:flex tw:flex-col tw:gap-2">
+<!-- Llena lo que queda de la ventana, con su propio scroll. -->
+<div class="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-2 tw:overflow-y-auto">
     {#each store.sessions as session (session.id)}
         <div
-            class={['gw-panel gw-clickable tw:flex tw:items-center tw:gap-4 tw:p-4', session.status === 'closed' && 'tw:opacity-75']}
+            class={['gw-panel gw-clickable tw:flex tw:shrink-0 tw:items-center tw:gap-4 tw:p-4', session.status === 'closed' && 'tw:opacity-75']}
             role="button"
             tabindex="0"
             onclick={() => store.openSession(session.id)}
