@@ -114,6 +114,7 @@
 </script>
 
 <script lang="ts">
+    import ConfirmDialog from './ConfirmDialog.svelte'
     import RiskBadge from './RiskBadge.svelte'
     import SshPasswordForm from './SshPasswordForm.svelte'
     import { PendingState } from './PendingState.ts'
@@ -130,6 +131,7 @@
     let showOutcome = $derived(!!outcomeText && (!!item.outcome?.error || !WITHOUT_OUTPUT.includes(item.type)))
 
     let denyReason = $state('')
+    let confirmation: ConfirmDialog | undefined = $state()
 
     /** Deniega con el motivo escrito, que puede ir vacío. */
     function submitDeny(event: SubmitEvent): void {
@@ -138,8 +140,13 @@
     }
 
     /** Cancela el comando en curso tras confirmarlo, porque envía Ctrl+C al servidor. */
-    function cancel(): void {
-        if (confirm('¿Cancelar este comando? Se envía Ctrl+C al servidor.')) {
+    async function cancel(): Promise<void> {
+        const accepted = await confirmation?.ask({
+            question: '¿Cancelar lo que se está ejecutando?',
+            detail: 'Se envía Ctrl+C al servidor.',
+            action: 'cancelar ejecución',
+        })
+        if (accepted) {
             store.cancel(item.id)
         }
     }
@@ -216,6 +223,7 @@
                 <!-- A la derecha y con confirmación: al aprobar, esta fila sustituye a la de «aprobar» y un doble clic
                      caería justo en «cancelar». -->
                 <button class="btn btn-outline-gw-danger btn-sm tw:ml-auto" onclick={cancel}>cancelar</button>
+                <ConfirmDialog bind:this={confirmation} />
             {/if}
         </div>
     {:else if note}
