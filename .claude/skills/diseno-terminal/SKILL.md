@@ -54,7 +54,7 @@ Siempre con las variables, nunca con valores sueltos:
 - Textos cortos, en minúscula y en el tono de una consola («aprobar una vez», «expiró sin respuesta»), en español de España.
 - Junto a cada etiqueta amable va siempre lo que pasa de verdad por debajo: el nombre real del tool (al pasar el ratón), el comando exacto, el diff y el resultado real con su código de salida.
 - Lo que escribe la IA se muestra como lo que es, sin verificar, y nunca se interpreta como marcado.
-- Los secretos no se muestran nunca. Los campos de contraseña van con `type="password"`, `autocomplete="off"` y una nota que recuerda que la IA no la ve.
+- Los secretos no se muestran nunca, salvo la contraseña que la persona está escribiendo, si pulsa el ojo. Los campos de contraseña empiezan tapados, con `autocomplete="off"`, `spellcheck="false"` y una nota que recuerda que la IA no la ve.
 - Las acciones que cortan algo en marcha piden confirmación y quedan lejos del sitio donde estaba «aprobar», para que un doble clic no las active.
 - Los iconos son de Font Awesome (`<i class="fa-solid fa-…">`). Los botones que solo llevan icono tienen `aria-label`.
 - Los errores van en una franja con borde rojo encima de todo, empezando por `!`.

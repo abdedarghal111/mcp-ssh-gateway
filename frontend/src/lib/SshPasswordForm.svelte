@@ -8,8 +8,9 @@
 
     let password = $state('')
     let saveKey = $state(false)
+    let visible = $state(false)
 
-    /** Envía la contraseña y vacía el campo. */
+    /** Envía la contraseña, vacía el campo y lo vuelve a tapar. */
     function submit(event: SubmitEvent): void {
         event.preventDefault()
         if (!password) {
@@ -17,20 +18,34 @@
         }
         store.sendSshPassword(item.id, password, saveKey)
         password = ''
+        visible = false
     }
 </script>
 
 <form class="tw:mt-2 tw:flex tw:max-w-[420px] tw:flex-col tw:gap-2" onsubmit={submit}>
-    <label class="tw:text-sm tw:text-gw-text-dim">
-        contraseña de {item.host}:
+    <label class="tw:text-sm tw:text-gw-text-dim" for="password-{item.id}">contraseña de {item.host}:</label>
+    <div class="input-group input-group-sm">
+        <!-- Sin corrector: con la contraseña a la vista, el navegador podría enviarla a revisar. -->
         <input
-            type="password"
-            class="form-control form-control-sm tw:mt-1"
+            type={visible ? 'text' : 'password'}
+            class="form-control"
+            id="password-{item.id}"
             bind:value={password}
             autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
             placeholder="••••••••"
         />
-    </label>
+        <button
+            type="button"
+            class="btn btn-outline-secondary"
+            aria-label={visible ? 'tapar la contraseña' : 'ver la contraseña'}
+            title={visible ? 'tapar la contraseña' : 'ver la contraseña'}
+            onclick={() => (visible = !visible)}
+        >
+            <i class={['fa-solid', visible ? 'fa-eye-slash' : 'fa-eye']} aria-hidden="true"></i>
+        </button>
+    </div>
     <div class="form-check">
         <input type="checkbox" class="form-check-input" id="savekey-{item.id}" bind:checked={saveKey} />
         <label class="form-check-label tw:text-sm tw:text-gw-text-dim" for="savekey-{item.id}">
