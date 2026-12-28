@@ -61,6 +61,7 @@ export class Session {
     /** Comandos exactos aprobados «siempre»: se aprueban solos mientras siga abierta. Nunca se guardan en disco. */
     readonly #alwaysApproved = new Set<string>()
     #connection: ServerConnection | null = null
+    #ownedByOperator = false
 
     constructor(reason: string, limits: SessionLimits, hooks: SessionHooks) {
         this.reason = reason
@@ -90,6 +91,16 @@ export class Session {
         return this.#closedReason
     }
 
+    /** La ha conectado la persona desde el panel: la IA no la cierra ni la desconecta sin su aprobación. */
+    get ownedByOperator(): boolean {
+        return this.#ownedByOperator
+    }
+
+    /** Marca la sesión como de la persona, hasta que se cierre. */
+    claimForOperator(): void {
+        this.#ownedByOperator = true
+    }
+
     /** Conexión actual con el servidor, si se ha pedido alguna. */
     get connection(): ServerConnection | null {
         return this.#connection
@@ -97,7 +108,7 @@ export class Session {
 
     /**
      * Descuenta una llamada. Cierra la sesión si ha caducado, lleva demasiado tiempo inactiva o ha
-     * agotado sus llamadas.
+     * agotado sus llamadas (salvo, en este último caso, la de la persona).
      * @throws Error con el motivo, que se devuelve tal cual a la IA.
      */
     consumeCall(): void {
@@ -114,7 +125,10 @@ export class Session {
             throw new Error('Sesión inactiva por demasiado tiempo. Llama a request_access de nuevo.')
         }
         if (this.#callsRemaining <= 0) {
-            this.close('expired')
+            // La de la persona sigue abierta: si no, la IA podría cerrarla gastando sus llamadas.
+            if (!this.#ownedByOperator) {
+                this.close('expired')
+            }
             throw new Error('Límite de llamadas de la sesión alcanzado. Llama a request_access de nuevo.')
         }
         this.#callsRemaining--

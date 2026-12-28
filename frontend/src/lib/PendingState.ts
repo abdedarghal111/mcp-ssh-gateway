@@ -13,6 +13,7 @@ export class PendingState {
     static readonly #EXECUTABLE: readonly PendingType[] = [
         'connect_server',
         'disconnect_server',
+        'close_session',
         'run_command',
         'read_file',
         'propose_file_edit',

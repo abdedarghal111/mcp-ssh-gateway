@@ -18,7 +18,8 @@ humano lee cada comando antes de que se envíe.
 
 Si el usuario te da el id de una sesión o dice que ya tiene una abierta,
 sustituye el paso 1 por `join_session` (con `list_sessions` ves las que hay).
-Si ya está conectada, sáltate también el 2.
+Si ya está conectada, sáltate también el 2. Si la abrió el operador, es suya:
+al terminar no la cierres, di que has acabado.
 
 ## Comandos
 

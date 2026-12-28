@@ -140,16 +140,37 @@ export class SessionTools extends ToolGroup {
             {
                 title: 'Cerrar sesión',
                 description:
-                    'Cierra el servidor (si había una conexión SSH abierta) y termina la sesión. Después de esto hay que pedir acceso de nuevo con request_access.',
+                    'Cierra el servidor (si había una conexión SSH abierta) y termina la sesión. Después de esto hay que pedir acceso de nuevo con request_access. Si la sesión es del operador, solo se cierra si él lo aprueba: al terminar, dile que has acabado en lugar de cerrarla.',
                 inputSchema: {
                     token: z.string(),
                 },
             },
-            async ({ token }) => {
+            async ({ token }, extra) => {
                 const session = this.requireSession(token)
-                const hadServer = session.connection?.connected ?? false
-                session.close('closed_by_tool')
-                return ToolResult.text(hadServer ? 'Servidor y sesión cerrados.' : 'Sesión cerrada (no había servidor conectado).')
+                return this.deps.gate.run(
+                    {
+                        tool: 'close_session',
+                        type: 'close_session',
+                        session,
+                        detail: 'La IA pidió cerrar esta sesión y su conexión SSH.',
+                        risk: 'low',
+                        // Lo que abrió la IA lo cierra sin preguntar; lo de la persona, solo si lo aprueba.
+                        approval: session.ownedByOperator
+                            ? {
+                                waiting: 'cerrar la sesión que abrió el operador',
+                                denied: 'El operador quiere mantener su sesión abierta.',
+                                expired: 'Nadie respondió a tiempo: la sesión del operador sigue abierta.',
+                            }
+                            : undefined,
+                        failed: 'No se pudo cerrar la sesión',
+                    },
+                    extra,
+                    async () => {
+                        const hadServer = session.connection?.connected ?? false
+                        session.close('closed_by_tool')
+                        return { text: hadServer ? 'Servidor y sesión cerrados.' : 'Sesión cerrada (no había servidor conectado).' }
+                    },
+                )
             },
         )
     }

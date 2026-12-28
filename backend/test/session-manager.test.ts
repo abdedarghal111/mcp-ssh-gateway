@@ -115,6 +115,15 @@ test('requireValid cierra la sesión al agotar las llamadas', () => {
     assert.throws(() => sessions.requireValid(session.token), /Sesión no encontrada/)
 })
 
+test('agotar las llamadas no cierra la sesión de la persona', () => {
+    const sessions = newManager({ sessionMaxCalls: 1 })
+    const session = sessions.create('abierta por el operador')
+    session.claimForOperator()
+    sessions.requireValid(session.token)
+    assert.throws(() => sessions.requireValid(session.token), /Límite de llamadas/)
+    assert.equal(session.isActive, true)
+})
+
 test('requireValid rechaza una sesión caducada por tiempo', async () => {
     const sessions = newManager({ sessionTimeoutMs: 50 })
     const session = sessions.create('va a caducar')

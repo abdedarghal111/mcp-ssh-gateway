@@ -10,7 +10,7 @@
     const WITHOUT_RISK: readonly PendingType[] = ['ssh_connect', 'install_key']
 
     /** Tipos cuya salida repite la nota de cómo acabaron, así que no se ofrece desplegarla. */
-    const WITHOUT_OUTPUT: readonly PendingType[] = ['ssh_connect', 'disconnect_server', 'apply_file_edit']
+    const WITHOUT_OUTPUT: readonly PendingType[] = ['ssh_connect', 'disconnect_server', 'close_session', 'apply_file_edit']
 
     /** Tipos que, mientras esperan, explican en `detail` qué pasará al aprobarlos. */
     const DETAIL_WHILE_PENDING: readonly PendingType[] = ['connect_server', 'ssh_connect']
@@ -22,6 +22,7 @@
         ssh_connect: 'enviada',
         install_key: 'ya no pedirá la contraseña',
         disconnect_server: 'conexión cerrada',
+        close_session: 'sesión cerrada',
     }
 
     /** Nota de una acción aprobada que falló al ejecutarse. */
@@ -46,6 +47,8 @@
                 return { verb: 'conectar a', target: host }
             case 'disconnect_server':
                 return { verb: 'desconectar de', target: host }
+            case 'close_session':
+                return { verb: 'cerrar la sesión', target: host }
             case 'ssh_connect':
                 return { verb: 'contraseña ssh de', target: host }
             case 'install_key': {

@@ -8,6 +8,7 @@ import type { RiskLevel } from './risk-classifier.ts'
 export type PendingType =
     | 'session_request'
     | 'join_session'
+    | 'close_session'
     | 'connect_server'
     | 'disconnect_server'
     | 'run_command'

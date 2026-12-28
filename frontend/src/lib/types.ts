@@ -9,6 +9,7 @@ export type RiskLevel = 'blocked' | 'high' | 'medium' | 'low'
 export type PendingType =
     | 'session_request'
     | 'join_session'
+    | 'close_session'
     | 'connect_server'
     | 'disconnect_server'
     | 'run_command'

@@ -23,6 +23,7 @@ export class OperatorConnector {
 
     /** Conecta y anota cómo acabó. Nunca rechaza: el fallo se ve en la acción del panel. */
     async connect(session: Session, address: HostAddress): Promise<void> {
+        session.claimForOperator()
         const host = this.#hostCache.getOrCreate(address)
         const action = this.#approvals.createApproved({
             type: 'connect_server',

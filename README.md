@@ -61,7 +61,8 @@ Y para que te hagas una idea, esto es lo que puede hacer la IA:
 | Ejecutar un comando | Sí, salvo que ya hayas aprobado ese mismo comando para toda la sesión |
 | Escribir en un archivo | Sí, con el diff delante |
 | Leer un archivo o preparar una edición | No, pero se ve en el panel |
-| Desconectarse o cerrar la sesión | No |
+| Desconectar o cerrar una sesión que abrió la IA | No |
+| Desconectar o cerrar una sesión que conectaste tú | Sí |
 
 ## Modo de uso
 

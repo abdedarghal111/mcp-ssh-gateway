@@ -71,7 +71,7 @@ export class ServerTools extends ToolGroup {
             {
                 title: 'Desconectar del servidor',
                 description:
-                    'Cierra la conexión SSH de esta sesión (la terminal en vivo, el shell) sin cerrar la sesión en sí. Después hay que llamar a connect_server de nuevo antes de poder ejecutar comandos u otras tools que necesiten el servidor.',
+                    'Cierra la conexión SSH de esta sesión (la terminal en vivo, el shell) sin cerrar la sesión en sí. Después hay que llamar a connect_server de nuevo antes de poder ejecutar comandos u otras tools que necesiten el servidor. Si la conexión la abrió el operador, solo se cierra si él lo aprueba.',
                 inputSchema: {
                     token: z.string(),
                 },
@@ -83,7 +83,7 @@ export class ServerTools extends ToolGroup {
                     return ToolResult.text('No había ninguna conexión abierta con el servidor.')
                 }
 
-                // Cerrar no tiene riesgo: se aprueba solo, pero queda en el panel.
+                // Lo que abrió la IA lo cierra sin preguntar, aunque queda en el panel; lo de la persona, solo si lo aprueba.
                 return this.deps.gate.run(
                     {
                         tool: 'disconnect_server',
@@ -91,6 +91,13 @@ export class ServerTools extends ToolGroup {
                         session,
                         detail: 'La IA pidió cerrar la conexión SSH de esta sesión.',
                         risk: 'low',
+                        approval: session.ownedByOperator
+                            ? {
+                                waiting: 'cerrar la conexión que abrió el operador',
+                                denied: 'El operador quiere mantener su conexión abierta.',
+                                expired: 'Nadie respondió a tiempo: la conexión del operador sigue abierta.',
+                            }
+                            : undefined,
                         failed: 'No se pudo desconectar',
                     },
                     extra,

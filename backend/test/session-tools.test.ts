@@ -1,6 +1,6 @@
 /**
- * @file Tests de las sesiones vistas desde la IA: verlas no da acceso, y entrar en una pasa por la
- * aprobación de la persona.
+ * @file Tests de las sesiones vistas desde la IA: verlas no da acceso, y entrar en una o cerrar la de la
+ * persona pasa por su aprobación.
  */
 
 import { test } from 'node:test'
@@ -78,6 +78,50 @@ test('join_session no entrega el token si se deniega', async () => {
     assert.equal(isError, true)
     assert.match(text, /esa no/)
     assert.equal(text.includes(session.token), false)
+})
+
+test('close_session no cierra la sesión del operador si la deniega, y sí si la aprueba', async () => {
+    const { approvals, sessions, call } = await setup()
+    const session = sessions.create('abierta por el operador')
+    session.claimForOperator()
+
+    approvals.once('pending:new', (action) => action.deny())
+    assert.equal((await call('close_session', { token: session.token })).isError, true)
+    assert.equal(session.isActive, true)
+
+    approvals.once('pending:new', (action) => action.approve())
+    assert.equal((await call('close_session', { token: session.token })).isError, false)
+    assert.equal(session.isActive, false)
+})
+
+test('close_session cierra sin preguntar la sesión que abrió la IA', async () => {
+    const { approvals, sessions, call } = await setup()
+    const session = sessions.create('abierta por la IA')
+
+    assert.equal((await call('close_session', { token: session.token })).isError, false)
+    assert.equal(session.isActive, false)
+    assert.equal(approvals.list()[0].status, 'approved')
+})
+
+test('disconnect_server no corta la conexión del operador si la deniega', async () => {
+    let disconnected = false
+    const { approvals, sessions, call } = await setup(() => ({
+        connected: true,
+        disconnect: () => {
+            disconnected = true
+        },
+    }) as unknown as ServerConnection)
+    const session = sessions.create('abierta por el operador')
+    session.claimForOperator()
+    session.connectionTo({} as never)
+
+    approvals.once('pending:new', (action) => action.deny())
+    assert.equal((await call('disconnect_server', { token: session.token })).isError, true)
+    assert.equal(disconnected, false)
+
+    approvals.once('pending:new', (action) => action.approve())
+    assert.equal((await call('disconnect_server', { token: session.token })).isError, false)
+    assert.equal(disconnected, true)
 })
 
 test('join_session rechaza una sesión cerrada sin molestar a la persona', async () => {
